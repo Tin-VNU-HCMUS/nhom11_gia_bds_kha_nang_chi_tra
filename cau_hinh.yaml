@@ -1,0 +1,28 @@
+# Tệp dùng chung: mỗi thành viên chỉ sửa khối của mình.
+nap:
+  tin_rao:
+    duong_dan: data/raw/nha_tot_bds_63_tinh.json
+    # Chỉ các cột liệt kê ở đây được giữ lại (tên gốc: tên sau khi nạp).
+    doi_ten_cot:
+      ad_id: ma_tin
+      list_time: thoi_diem_dang
+      category_name: loai_bds
+      price: gia_dong
+      size: dien_tich_m2
+      rooms: so_phong
+      ward_name: phuong_xa
+      area_name: quan_huyen
+      region_name: ten_tinh
+  thu_nhap:
+    duong_dan: data/raw/thu_nhap_binh_quan.xlsx
+    so_dong_tieu_de: 4
+    ten_cot: [ten_tinh, thu_nhap_nghin_dong_thang]
+  dan_so:
+    duong_dan: data/raw/dan_so_mat_do.xlsx
+    so_dong_tieu_de: 4
+    ten_cot: [ten_tinh, dien_tich_km2, dan_so_nghin_nguoi, mat_do_nguoi_km2]
+  # Khóa và giá trị đều ở dạng khoa_tinh (không dấu, không khoảng trắng).
+  bi_danh_tinh:
+    hochiminh: tphochiminh
+    thanhphohochiminh: tphochiminh
+    hue: thuathienhue

@@ -1,0 +1,74 @@
+[
+ {
+  "ad_id": 1,
+  "list_time": 1794000000001,
+  "date": "1 tuần trước",
+  "category_name": "Căn hộ/Chung cư",
+  "price": 2000000000,
+  "size": 50,
+  "rooms": 2,
+  "ward_name": "Phường A",
+  "area_name": "Quận B",
+  "region_name": "Khánh Hòa"
+ },
+ {
+  "ad_id": 2,
+  "list_time": 1794000000002,
+  "date": "1 tuần trước",
+  "category_name": "Căn hộ/Chung cư",
+  "price": 5000000000,
+  "size": 80,
+  "rooms": 3,
+  "ward_name": "Phường A",
+  "area_name": "Quận B",
+  "region_name": "Tp Hồ Chí Minh"
+ },
+ {
+  "ad_id": 2,
+  "list_time": 1794000000002,
+  "date": "1 tuần trước",
+  "category_name": "Căn hộ/Chung cư",
+  "price": 5000000000,
+  "size": 80,
+  "rooms": 3,
+  "ward_name": "Phường A",
+  "area_name": "Quận B",
+  "region_name": "Tp Hồ Chí Minh"
+ },
+ {
+  "ad_id": 3,
+  "list_time": 1794000000003,
+  "date": "1 tuần trước",
+  "category_name": "Căn hộ/Chung cư",
+  "price": 900000000,
+  "size": null,
+  "rooms": null,
+  "ward_name": "Phường A",
+  "area_name": "Quận B",
+  "region_name": "Thanh Hóa"
+ },
+ {
+  "ad_id": 4,
+  "list_time": 1794000000004,
+  "date": "1 tuần trước",
+  "category_name": "Căn hộ/Chung cư",
+  "price": 3000000000,
+  "size": 60,
+  "rooms": null,
+  "ward_name": "Phường A",
+  "area_name": "Quận B",
+  "region_name": "Hà Nội"
+ },
+ {
+  "ad_id": 5,
+  "list_time": 1794000000005,
+  "date": "1 tuần trước",
+  "category_name": "Căn hộ/Chung cư",
+  "price": 1000000000,
+  "size": 40,
+  "rooms": 1,
+  "ward_name": "Phường A",
+  "area_name": "Quận B",
+  "region_name": "Tỉnh Không Có"
+ }
+]
