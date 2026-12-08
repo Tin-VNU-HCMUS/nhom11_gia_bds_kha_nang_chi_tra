@@ -25,7 +25,7 @@ TEP_CAU_HINH = Path(__file__).resolve().parents[2] / "cau_hinh.yaml"
 class NguonJsonTinRao(NguonDuLieu):
     """Nguồn tin rao bất động sản dạng JSON (danh sách bản ghi).
 
-    Args:
+    Tham so:
         duong_dan: Đường dẫn tệp JSON.
         doi_ten_cot: Bảng tên cột gốc sang tên theo hợp đồng cột.
     """
@@ -37,7 +37,10 @@ class NguonJsonTinRao(NguonDuLieu):
     def doc(self) -> pd.DataFrame:
         """Đọc tin rao, giữ và đổi tên các cột đã cấu hình.
 
-        Raises:
+        Tra ve:
+            Bảng mỗi dòng một tin rao.
+
+        Ngoai le:
             DuLieuRongError: Tệp không có bản ghi.
             ThieuCotError: Thiếu cột bắt buộc.
         """
@@ -59,7 +62,7 @@ class NguonJsonTinRao(NguonDuLieu):
 class NguonExcelBang(NguonDuLieu):
     """Bảng thống kê cấp tỉnh dạng Excel có nhiều dòng tiêu đề.
 
-    Args:
+    Tham so:
         duong_dan: Đường dẫn tệp Excel.
         ten_cot: Tên gán cho các cột theo đúng thứ tự trong tệp.
         so_dong_tieu_de: Số dòng tiêu đề cần bỏ qua.
@@ -73,7 +76,16 @@ class NguonExcelBang(NguonDuLieu):
         self._so_dong_tieu_de = so_dong_tieu_de
 
     def doc(self) -> pd.DataFrame:
-        """Đọc bảng, bỏ các dòng tiêu đề và gán lại tên cột."""
+        """Đọc bảng, bỏ các dòng tiêu đề và gán lại tên cột.
+
+        Tra ve:
+            Bảng mỗi tỉnh một dòng, các cột số liệu đã chuyển sang kiểu số.
+
+        Ngoai le:
+            NguonKhongDocDuocError: Không đọc được tệp.
+            DuLieuRongError: Không còn dòng dữ liệu.
+            ThieuCotError: Tệp có ít cột hơn cấu hình.
+        """
         self.kiem_tra_ton_tai()
         try:
             bang = pd.read_excel(self.duong_dan, header=None)
@@ -96,7 +108,7 @@ class NguonExcelBang(NguonDuLieu):
 class BoGhepNguon:
     """Ghép các bảng cấp tỉnh vào bảng tin rao theo ``khoa_tinh``.
 
-    Args:
+    Tham so:
         nguon_chinh: Nguồn tin rao (bảng bên trái).
         nguon_phu: Danh sách nguồn cấp tỉnh, mỗi tỉnh một dòng.
         bi_danh: Bảng bí danh khóa tỉnh.
@@ -116,11 +128,11 @@ class BoGhepNguon:
     def tu_cau_hinh(cls, cau_hinh: CauHinh, thu_muc: str | Path) -> "BoGhepNguon":
         """Tạo bộ ghép từ cấu hình và thư mục dữ liệu thô.
 
-        Args:
+        Tham so:
             cau_hinh: Cấu hình đã kiểm tra.
             thu_muc: Thư mục chứa các tệp nguồn.
 
-        Returns:
+        Tra ve:
             Bộ ghép gồm nguồn tin rao và hai nguồn cấp tỉnh.
         """
         khoi, thu_muc = cau_hinh.nap, Path(thu_muc)
@@ -143,6 +155,13 @@ class BoGhepNguon:
         """Chuẩn hóa tên tỉnh thành khóa ghép.
 
         Ví dụ ``"Khánh  Hoà"`` và ``"Khánh Hòa"`` cùng cho ``"khanhhoa"``.
+
+        Tham so:
+            ten: Tên tỉnh gốc.
+            bi_danh: Bảng bí danh khóa tỉnh.
+
+        Tra ve:
+            Khóa ghép, hoặc None nếu tên bị thiếu.
         """
         if pd.isna(ten):
             return None
@@ -158,7 +177,10 @@ class BoGhepNguon:
     def ghep(self) -> pd.DataFrame:
         """Ghép trái lần lượt từng nguồn phụ, giữ nguyên số dòng tin rao.
 
-        Raises:
+        Tra ve:
+            Bảng tin rao kèm khoa_tinh và các cột cấp tỉnh.
+
+        Ngoai le:
             KhoaGhepError: Khóa của nguồn phụ bị trùng.
         """
         ket_qua = self._them_khoa(self._nguon_chinh.doc())
@@ -190,10 +212,13 @@ class BoGhepNguon:
 def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
     """Đọc ba nguồn trong một thư mục và trả về một bảng đã ghép.
 
-    Args:
+    Tham so:
         duong_dan: Thư mục chứa dữ liệu thô, thường là ``data/raw``.
 
-    Returns:
+    Tra ve:
         Bảng cấp tin rao kèm thu nhập, diện tích và dân số của tỉnh.
+
+    Ngoai le:
+        LoiDuAn: Cấu hình sai hoặc không đọc được một nguồn.
     """
     return BoGhepNguon.tu_cau_hinh(CauHinh.tu_tep(TEP_CAU_HINH), duong_dan).ghep()

@@ -38,7 +38,7 @@ class CauHinhError(LoiDuAn):
 class NguonDuLieu(ABC):
     """Giao diện chung của mọi nguồn dữ liệu.
 
-    Args:
+    Tham so:
         duong_dan: Đường dẫn tới tệp nguồn.
     """
 
@@ -56,7 +56,7 @@ class NguonDuLieu(ABC):
     def kiem_tra_ton_tai(self) -> None:
         """Báo lỗi nếu tệp nguồn không tồn tại.
 
-        Raises:
+        Ngoai le:
             NguonKhongDocDuocError: Không tìm thấy tệp.
         """
         if not self.duong_dan.is_file():

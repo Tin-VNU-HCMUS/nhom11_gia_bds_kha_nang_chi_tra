@@ -13,11 +13,11 @@ KHOA_NGUON = ("tin_rao", "thu_nhap", "dan_so")
 class CauHinh:
     """Cấu hình dự án đã được kiểm tra.
 
-    Args:
+    Tham so:
         noi_dung: Nội dung cấu hình dạng từ điển.
         thu_muc_goc: Thư mục dùng để giải các đường dẫn tương đối.
 
-    Raises:
+    Ngoai le:
         CauHinhError: Thiếu khóa bắt buộc hoặc giá trị sai kiểu.
     """
 
@@ -28,7 +28,17 @@ class CauHinh:
 
     @classmethod
     def tu_tep(cls, duong_dan: str | Path) -> "CauHinh":
-        """Tạo cấu hình từ một tệp YAML."""
+        """Tạo cấu hình từ một tệp YAML.
+
+        Tham so:
+            duong_dan: Đường dẫn tệp YAML.
+
+        Tra ve:
+            Đối tượng cấu hình đã kiểm tra.
+
+        Ngoai le:
+            CauHinhError: Không có tệp, sai cú pháp hoặc sai giá trị.
+        """
         duong_dan = Path(duong_dan)
         if not duong_dan.is_file():
             raise CauHinhError(f"Không tìm thấy tệp cấu hình: {duong_dan}")
@@ -46,10 +56,10 @@ class CauHinh:
     def duong_dan(self, tuong_doi: str) -> Path:
         """Giải một đường dẫn tương đối tính từ thư mục chứa tệp cấu hình.
 
-        Args:
+        Tham so:
             tuong_doi: Đường dẫn ghi trong cấu hình.
 
-        Returns:
+        Tra ve:
             Đường dẫn dùng được từ thư mục làm việc hiện tại.
         """
         return self._thu_muc_goc / tuong_doi
