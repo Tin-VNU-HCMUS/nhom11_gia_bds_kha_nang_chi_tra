@@ -1,11 +1,16 @@
 """Nạp và ghép các nguồn dữ liệu."""
 
 import json
+import logging
+import re
+import unicodedata
 from pathlib import Path
 
 import pandas as pd
 
-from .lop_co_so import DuLieuRongError, NguonDuLieu, ThieuCotError
+from .lop_co_so import DuLieuRongError, LoiDuAn, NguonDuLieu, ThieuCotError
+
+nhat_ky = logging.getLogger(__name__)
 
 
 class NguonJsonTinRao(NguonDuLieu):
@@ -89,3 +94,81 @@ class NguonDanSoExcel(NguonThuNhapExcel):
         if thieu:
             raise ThieuCotError(self.duong_dan.name, thieu)
         return bang
+
+
+class BoGhepNguon:
+    """Ghép các bảng cấp tỉnh vào bảng tin rao theo ``khoa_tinh``.
+
+    Args:
+        nguon_chinh: Nguồn tin rao (bảng bên trái).
+        nguon_phu: Danh sách nguồn cấp tỉnh, mỗi tỉnh một dòng.
+        bi_danh: Bảng bí danh khóa tỉnh.
+    """
+
+    def __init__(
+        self,
+        nguon_chinh: NguonDuLieu,
+        nguon_phu: list[NguonDuLieu],
+        bi_danh: dict[str, str] | None = None,
+    ) -> None:
+        self._nguon_chinh = nguon_chinh
+        self._nguon_phu = list(nguon_phu)
+        self._bi_danh = dict(bi_danh or {})
+        self._khoa_khong_khop: dict[str, list[str]] = {}
+
+    def __len__(self) -> int:
+        return 1 + len(self._nguon_phu)
+
+    @property
+    def khoa_khong_khop(self) -> dict[str, list[str]]:
+        """Tên tỉnh trong tin rao không tìm thấy ở từng nguồn phụ."""
+        return dict(self._khoa_khong_khop)
+
+    @staticmethod
+    def tao_khoa_tinh(ten: object, bi_danh: dict[str, str] | None = None) -> str | None:
+        """Chuẩn hóa tên tỉnh thành khóa ghép.
+
+        Ví dụ ``"Khánh  Hoà"`` và ``"Khánh Hòa"`` cùng cho ``"khanhhoa"``.
+        """
+        if pd.isna(ten):
+            return None
+        tach = unicodedata.normalize("NFD", str(ten).lower().replace("đ", "d"))
+        khong_dau = "".join(c for c in tach if not unicodedata.combining(c))
+        khoa = re.sub(r"[^a-z0-9]", "", khong_dau)
+        return (bi_danh or {}).get(khoa, khoa)
+
+    def _them_khoa(self, bang: pd.DataFrame) -> pd.DataFrame:
+        khoa = bang["ten_tinh"].map(lambda t: self.tao_khoa_tinh(t, self._bi_danh))
+        return bang.assign(khoa_tinh=khoa)
+
+    def ghep(self) -> pd.DataFrame:
+        """Ghép trái lần lượt từng nguồn phụ, giữ nguyên số dòng tin rao.
+
+        Raises:
+            LoiDuAn: Khóa của nguồn phụ bị trùng.
+        """
+        ket_qua = self._them_khoa(self._nguon_chinh.doc())
+        so_dong_truoc = len(ket_qua)
+        self._khoa_khong_khop = {}
+        for nguon in self._nguon_phu:
+            phu = self._them_khoa(nguon.doc())
+            trung = phu.loc[phu["khoa_tinh"].duplicated(), "ten_tinh"].tolist()
+            if trung:
+                raise LoiDuAn(f"Khóa tỉnh bị trùng trong {nguon.duong_dan.name}: {trung}")
+            khong_khop = ~ket_qua["khoa_tinh"].isin(phu["khoa_tinh"])
+            ten_lech = sorted(ket_qua.loc[khong_khop, "ten_tinh"].dropna().unique())
+            self._khoa_khong_khop[nguon.duong_dan.name] = ten_lech
+            if ten_lech:
+                nhat_ky.warning(
+                    "%s: %d dòng không khớp, tỉnh %s",
+                    nguon.duong_dan.name, int(khong_khop.sum()), ten_lech,
+                )
+            ket_qua = ket_qua.merge(
+                phu.drop(columns="ten_tinh"),
+                on="khoa_tinh", how="left", validate="many_to_one",
+            )
+            nhat_ky.info(
+                "Ghép %s: %d dòng trước, %d dòng sau",
+                nguon.duong_dan.name, so_dong_truoc, len(ket_qua),
+            )
+        return ket_qua
