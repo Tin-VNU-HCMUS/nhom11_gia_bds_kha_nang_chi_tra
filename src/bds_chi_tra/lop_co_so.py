@@ -23,6 +23,14 @@ class DuLieuRongError(LoiDuAn):
     """Nguồn dữ liệu không có bản ghi nào."""
 
 
+class NguonKhongDocDuocError(LoiDuAn):
+    """Tệp nguồn không tồn tại hoặc sai định dạng."""
+
+
+class KhoaGhepError(LoiDuAn):
+    """Khóa ghép ở bảng bên phải bị trùng."""
+
+
 class CauHinhError(LoiDuAn):
     """Tệp cấu hình không đọc được, thiếu khóa hoặc có giá trị sai."""
 
@@ -30,7 +38,7 @@ class CauHinhError(LoiDuAn):
 class NguonDuLieu(ABC):
     """Giao diện chung của mọi nguồn dữ liệu.
 
-    Args:
+    Tham so:
         duong_dan: Đường dẫn tới tệp nguồn.
     """
 
@@ -48,11 +56,11 @@ class NguonDuLieu(ABC):
     def kiem_tra_ton_tai(self) -> None:
         """Báo lỗi nếu tệp nguồn không tồn tại.
 
-        Raises:
-            FileNotFoundError: Không tìm thấy tệp.
+        Ngoai le:
+            NguonKhongDocDuocError: Không tìm thấy tệp.
         """
         if not self.duong_dan.is_file():
-            raise FileNotFoundError(f"Không tìm thấy tệp dữ liệu: {self.duong_dan}")
+            raise NguonKhongDocDuocError(f"Không tìm thấy tệp dữ liệu: {self.duong_dan}")
 
     @abstractmethod
     def doc(self) -> pd.DataFrame:

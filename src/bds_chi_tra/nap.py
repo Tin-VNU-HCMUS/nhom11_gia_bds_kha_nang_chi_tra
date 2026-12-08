@@ -4,20 +4,28 @@ import json
 import logging
 import re
 import unicodedata
+import zipfile
 from pathlib import Path
 
 import pandas as pd
 
 from .cau_hinh import CauHinh
-from .lop_co_so import DuLieuRongError, LoiDuAn, NguonDuLieu, ThieuCotError
+from .lop_co_so import (
+    DuLieuRongError,
+    KhoaGhepError,
+    NguonDuLieu,
+    NguonKhongDocDuocError,
+    ThieuCotError,
+)
 
 nhat_ky = logging.getLogger(__name__)
+TEP_CAU_HINH = Path(__file__).resolve().parents[2] / "cau_hinh.yaml"
 
 
 class NguonJsonTinRao(NguonDuLieu):
     """Nguồn tin rao bất động sản dạng JSON (danh sách bản ghi).
 
-    Args:
+    Tham so:
         duong_dan: Đường dẫn tệp JSON.
         doi_ten_cot: Bảng tên cột gốc sang tên theo hợp đồng cột.
     """
@@ -29,13 +37,19 @@ class NguonJsonTinRao(NguonDuLieu):
     def doc(self) -> pd.DataFrame:
         """Đọc tin rao, giữ và đổi tên các cột đã cấu hình.
 
-        Raises:
+        Tra ve:
+            Bảng mỗi dòng một tin rao.
+
+        Ngoai le:
             DuLieuRongError: Tệp không có bản ghi.
             ThieuCotError: Thiếu cột bắt buộc.
         """
         self.kiem_tra_ton_tai()
-        with self.duong_dan.open(encoding="utf-8") as tep:
-            ban_ghi = json.load(tep)
+        try:
+            with self.duong_dan.open(encoding="utf-8") as tep:
+                ban_ghi = json.load(tep)
+        except ValueError as loi:
+            raise NguonKhongDocDuocError(f"Tệp {self.duong_dan} không phải JSON hợp lệ") from loi
         if not ban_ghi:
             raise DuLieuRongError(f"Tệp {self.duong_dan} không có bản ghi nào")
         bang = pd.DataFrame(ban_ghi)
@@ -45,10 +59,10 @@ class NguonJsonTinRao(NguonDuLieu):
         return bang[list(self._doi_ten_cot)].rename(columns=self._doi_ten_cot)
 
 
-class NguonThuNhapExcel(NguonDuLieu):
-    """Thu nhập bình quân đầu người một tháng (nghìn đồng).
+class NguonExcelBang(NguonDuLieu):
+    """Bảng thống kê cấp tỉnh dạng Excel có nhiều dòng tiêu đề.
 
-    Args:
+    Tham so:
         duong_dan: Đường dẫn tệp Excel.
         ten_cot: Tên gán cho các cột theo đúng thứ tự trong tệp.
         so_dong_tieu_de: Số dòng tiêu đề cần bỏ qua.
@@ -62,9 +76,21 @@ class NguonThuNhapExcel(NguonDuLieu):
         self._so_dong_tieu_de = so_dong_tieu_de
 
     def doc(self) -> pd.DataFrame:
-        """Đọc bảng, bỏ các dòng tiêu đề và gán lại tên cột."""
+        """Đọc bảng, bỏ các dòng tiêu đề và gán lại tên cột.
+
+        Tra ve:
+            Bảng mỗi tỉnh một dòng, các cột số liệu đã chuyển sang kiểu số.
+
+        Ngoai le:
+            NguonKhongDocDuocError: Không đọc được tệp.
+            DuLieuRongError: Không còn dòng dữ liệu.
+            ThieuCotError: Tệp có ít cột hơn cấu hình.
+        """
         self.kiem_tra_ton_tai()
-        bang = pd.read_excel(self.duong_dan, header=None)
+        try:
+            bang = pd.read_excel(self.duong_dan, header=None)
+        except (ValueError, OSError, zipfile.BadZipFile) as loi:
+            raise NguonKhongDocDuocError(f"Tệp {self.duong_dan} không phải Excel hợp lệ") from loi
         bang = bang.iloc[self._so_dong_tieu_de:].dropna(how="all")
         if bang.empty:
             raise DuLieuRongError(f"Tệp {self.duong_dan} không có dòng dữ liệu")
@@ -79,28 +105,10 @@ class NguonThuNhapExcel(NguonDuLieu):
         return bang
 
 
-class NguonDanSoExcel(NguonThuNhapExcel):
-    """Diện tích (km2), dân số trung bình (nghìn người) và mật độ dân số.
-
-    Bố cục tiêu đề giống bảng thu nhập nên dùng lại cách đọc của lớp cha, sau đó
-    kiểm tra thêm các cột bắt buộc cho phân tích.
-    """
-
-    COT_BAT_BUOC = ("ten_tinh", "dan_so_nghin_nguoi", "mat_do_nguoi_km2")
-
-    def doc(self) -> pd.DataFrame:
-        """Đọc bảng dân số và kiểm tra cột bắt buộc."""
-        bang = super().doc()
-        thieu = [cot for cot in self.COT_BAT_BUOC if cot not in bang.columns]
-        if thieu:
-            raise ThieuCotError(self.duong_dan.name, thieu)
-        return bang
-
-
 class BoGhepNguon:
     """Ghép các bảng cấp tỉnh vào bảng tin rao theo ``khoa_tinh``.
 
-    Args:
+    Tham so:
         nguon_chinh: Nguồn tin rao (bảng bên trái).
         nguon_phu: Danh sách nguồn cấp tỉnh, mỗi tỉnh một dòng.
         bi_danh: Bảng bí danh khóa tỉnh.
@@ -115,21 +123,45 @@ class BoGhepNguon:
         self._nguon_chinh = nguon_chinh
         self._nguon_phu = list(nguon_phu)
         self._bi_danh = dict(bi_danh or {})
-        self._khoa_khong_khop: dict[str, list[str]] = {}
+
+    @classmethod
+    def tu_cau_hinh(cls, cau_hinh: CauHinh, thu_muc: str | Path) -> "BoGhepNguon":
+        """Tạo bộ ghép từ cấu hình và thư mục dữ liệu thô.
+
+        Tham so:
+            cau_hinh: Cấu hình đã kiểm tra.
+            thu_muc: Thư mục chứa các tệp nguồn.
+
+        Tra ve:
+            Bộ ghép gồm nguồn tin rao và hai nguồn cấp tỉnh.
+        """
+        khoi, thu_muc = cau_hinh.nap, Path(thu_muc)
+        tin_rao = NguonJsonTinRao(
+            thu_muc / khoi["tin_rao"]["ten_tep"], khoi["tin_rao"]["doi_ten_cot"]
+        )
+        nguon_phu = [
+            NguonExcelBang(
+                thu_muc / khoi[ten]["ten_tep"], khoi[ten]["ten_cot"], khoi[ten]["so_dong_tieu_de"]
+            )
+            for ten in ("thu_nhap", "dan_so")
+        ]
+        return cls(tin_rao, nguon_phu, khoi.get("bi_danh_tinh"))
 
     def __len__(self) -> int:
         return 1 + len(self._nguon_phu)
-
-    @property
-    def khoa_khong_khop(self) -> dict[str, list[str]]:
-        """Tên tỉnh trong tin rao không tìm thấy ở từng nguồn phụ."""
-        return dict(self._khoa_khong_khop)
 
     @staticmethod
     def tao_khoa_tinh(ten: object, bi_danh: dict[str, str] | None = None) -> str | None:
         """Chuẩn hóa tên tỉnh thành khóa ghép.
 
         Ví dụ ``"Khánh  Hoà"`` và ``"Khánh Hòa"`` cùng cho ``"khanhhoa"``.
+
+        Tham so:
+            ten: Tên tỉnh gốc.
+            bi_danh: Bảng bí danh khóa tỉnh.
+
+        Tra ve:
+            Khóa ghép, hoặc None nếu tên bị thiếu.
         """
         if pd.isna(ten):
             return None
@@ -145,20 +177,22 @@ class BoGhepNguon:
     def ghep(self) -> pd.DataFrame:
         """Ghép trái lần lượt từng nguồn phụ, giữ nguyên số dòng tin rao.
 
-        Raises:
-            LoiDuAn: Khóa của nguồn phụ bị trùng.
+        Tra ve:
+            Bảng tin rao kèm khoa_tinh và các cột cấp tỉnh.
+
+        Ngoai le:
+            KhoaGhepError: Khóa của nguồn phụ bị trùng.
         """
         ket_qua = self._them_khoa(self._nguon_chinh.doc())
         so_dong_truoc = len(ket_qua)
-        self._khoa_khong_khop = {}
+        nhat_ky.info("Ghép %d nguồn, nguồn chính %r", len(self), self._nguon_chinh)
         for nguon in self._nguon_phu:
             phu = self._them_khoa(nguon.doc())
             trung = phu.loc[phu["khoa_tinh"].duplicated(), "ten_tinh"].tolist()
             if trung:
-                raise LoiDuAn(f"Khóa tỉnh bị trùng trong {nguon.duong_dan.name}: {trung}")
+                raise KhoaGhepError(f"Khóa tỉnh bị trùng trong {nguon.duong_dan.name}: {trung}")
             khong_khop = ~ket_qua["khoa_tinh"].isin(phu["khoa_tinh"])
             ten_lech = sorted(ket_qua.loc[khong_khop, "ten_tinh"].dropna().unique())
-            self._khoa_khong_khop[nguon.duong_dan.name] = ten_lech
             if ten_lech:
                 nhat_ky.warning(
                     "%s: %d dòng không khớp, tỉnh %s",
@@ -175,26 +209,16 @@ class BoGhepNguon:
         return ket_qua
 
 
-def nap_du_lieu(duong_dan_cau_hinh: str | Path = "cau_hinh.yaml") -> pd.DataFrame:
-    """Đọc ba nguồn theo cấu hình và trả về một bảng đã ghép.
+def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
+    """Đọc ba nguồn trong một thư mục và trả về một bảng đã ghép.
 
-    Args:
-        duong_dan_cau_hinh: Đường dẫn tệp ``cau_hinh.yaml``.
+    Tham so:
+        duong_dan: Thư mục chứa dữ liệu thô, thường là ``data/raw``.
 
-    Returns:
+    Tra ve:
         Bảng cấp tin rao kèm thu nhập, diện tích và dân số của tỉnh.
+
+    Ngoai le:
+        LoiDuAn: Cấu hình sai hoặc không đọc được một nguồn.
     """
-    cau_hinh = CauHinh.tu_tep(duong_dan_cau_hinh)
-    khoi = cau_hinh.nap
-    tin_rao = NguonJsonTinRao(
-        cau_hinh.duong_dan_nguon("tin_rao"), khoi["tin_rao"]["doi_ten_cot"]
-    )
-    nguon_phu = [
-        lop(
-            cau_hinh.duong_dan_nguon(ten),
-            khoi[ten]["ten_cot"],
-            khoi[ten]["so_dong_tieu_de"],
-        )
-        for ten, lop in (("thu_nhap", NguonThuNhapExcel), ("dan_so", NguonDanSoExcel))
-    ]
-    return BoGhepNguon(tin_rao, nguon_phu, khoi.get("bi_danh_tinh")).ghep()
+    return BoGhepNguon.tu_cau_hinh(CauHinh.tu_tep(TEP_CAU_HINH), duong_dan).ghep()
