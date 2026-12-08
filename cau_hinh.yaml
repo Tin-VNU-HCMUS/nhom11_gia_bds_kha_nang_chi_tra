@@ -33,6 +33,7 @@ chay:
   tep_sach: data/processed/tin_sach.pkl
   thu_muc_bang: ket_qua/bang
   thu_muc_hinh: ket_qua/hinh
+  tep_nhat_ky: ket_qua/nhat_ky.log
   # Mỗi dòng sinh một bảng CSV bằng tong_hop(df, theo).
   bang:
     b1_tong_hop_theo_tinh: [ten_tinh]

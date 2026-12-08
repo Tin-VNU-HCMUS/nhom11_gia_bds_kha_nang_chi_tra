@@ -2,6 +2,7 @@
 
 import argparse
 import importlib
+import logging
 import sys
 from pathlib import Path
 
@@ -9,6 +10,7 @@ import pandas as pd
 
 GIAI_DOAN = ("nap", "lam-sach", "phan-tich", "bieu-do")
 THU_MUC_MA = Path(__file__).resolve().parent / "src"
+nhat_ky = logging.getLogger("chay")
 
 
 def doc_tham_so(doi_so: list[str] | None = None) -> argparse.Namespace:
@@ -47,6 +49,7 @@ class BoDieuPhoi:
         Ngoai le:
             LoiDuAn: Thiếu dữ liệu đầu vào hoặc thiếu hàm của giai đoạn.
         """
+        nhat_ky.info("Bắt đầu giai đoạn %s", giai_doan)
         getattr(self, "_" + giai_doan.replace("-", "_"))()
         print(f"[xong] {giai_doan}")
 
@@ -77,11 +80,16 @@ class BoDieuPhoi:
         thu_muc = self._cau_hinh.duong_dan(self._cau_hinh.nap["thu_muc_raw"])
         bang = nap.BoGhepNguon.tu_cau_hinh(self._cau_hinh, thu_muc).ghep()
         self._ghi_bang(bang, "tep_trung_gian")
+        nhat_ky.info("nap: ra %d dòng, bị loại 0 dòng (ghép trái)", len(bang))
 
     def _lam_sach(self) -> None:
         truoc = self._doc_bang("tep_trung_gian")
         sau = self._ham("lam_sach")(truoc)
         self._ghi_bang(sau, "tep_sach")
+        nhat_ky.info(
+            "lam-sach: vào %d dòng, ra %d dòng, bị loại %d dòng (trùng hoặc ngoài ngưỡng)",
+            len(truoc), len(sau), len(truoc) - len(sau),
+        )
 
     def _phan_tich(self) -> None:
         sach = self._doc_bang("tep_sach")
@@ -90,10 +98,25 @@ class BoDieuPhoi:
         for ten, theo in self._khoi["bang"].items():
             bang = self._ham("tong_hop")(sach, theo)
             bang.to_csv(thu_muc / f"{ten}.csv", index=False, encoding="utf-8")
+            nhat_ky.info("phan-tich: vào %d dòng, bảng %s có %d dòng", len(sach), ten, len(bang))
 
     def _bieu_do(self) -> None:
         sach = self._doc_bang("tep_sach")
         hinh = self._ham("ve_bieu_do")(sach, self._tep("thu_muc_hinh"))
+        nhat_ky.info("bieu-do: vào %d dòng, ra %d hình", len(sach), len(hinh))
+
+
+def ghi_nhat_ky(tep: Path) -> None:
+    """Ghi nhật ký của lần chạy gần nhất vào tệp.
+
+    Tham so:
+        tep: Đường dẫn tệp nhật ký.
+    """
+    tep.parent.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(
+        filename=tep, filemode="w", encoding="utf-8", level=logging.INFO, force=True,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
 
 
 def main(doi_so: list[str] | None = None) -> int:
@@ -108,6 +131,7 @@ def main(doi_so: list[str] | None = None) -> int:
     tham_so = doc_tham_so(doi_so)
     sys.path.insert(0, str(THU_MUC_MA))
     cau_hinh = importlib.import_module("bds_chi_tra.cau_hinh").CauHinh.tu_tep(tham_so.cau_hinh)
+    ghi_nhat_ky(cau_hinh.duong_dan(cau_hinh.noi_dung["chay"]["tep_nhat_ky"]))
     dieu_phoi = BoDieuPhoi(cau_hinh)
     for giai_doan in GIAI_DOAN if tham_so.giai_doan == "tat-ca" else (tham_so.giai_doan,):
         dieu_phoi.chay(giai_doan)
