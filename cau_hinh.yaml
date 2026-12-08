@@ -1,4 +1,22 @@
-# Tệp dùng chung: mỗi thành viên chỉ sửa khối của mình.
+# =====================================================================
+# cau_hinh.yaml - nhom 11
+# Tep dung chung: moi thanh vien chi sua khoi cua minh.
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# 1. Thong tin nhom (ghi vao ket_qua/tom_tat.json)
+# ---------------------------------------------------------------------
+nhom: "11"
+thanh_vien: ["24110254", "24110240", "24110268"]
+cau_hoi: >-
+  Tren thi truong bat dong san Viet Nam hien nay,
+  nguoi dan tai tung vung kinh te can trung binh bao nhieu
+  nam thu nhap de mua mot bat dong san tieu chuan 60 m2,
+  va don gia nha dat trung vi (trieu dong/m2) cung mat do tin rao ban
+  (so tin tren 100.000 dan) chenh lech bao nhieu lan giua cac khu vuc,
+  cung nhu tuong quan o muc nao voi thu nhap binh quan dau nguoi
+  va mat do dan so cap tinh?
+seed: 20262
 nap:
   thu_muc_raw: data/raw
   tin_rao:
@@ -34,6 +52,7 @@ chay:
   thu_muc_bang: ket_qua/bang
   thu_muc_hinh: ket_qua/hinh
   tep_nhat_ky: ket_qua/nhat_ky.log
+  tep_tom_tat: ket_qua/tom_tat.json
   # Mỗi dòng sinh một bảng CSV bằng tong_hop(df, theo).
   bang:
     b1_tong_hop_theo_tinh: [ten_tinh]

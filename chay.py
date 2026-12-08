@@ -2,10 +2,15 @@
 
 import argparse
 import importlib
+import json
 import logging
+import platform
+import random
 import sys
+import time
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 GIAI_DOAN = ("nap", "lam-sach", "phan-tich", "bieu-do")
@@ -39,6 +44,7 @@ class BoDieuPhoi:
         self._cau_hinh = cau_hinh
         self._khoi = cau_hinh.noi_dung["chay"]
         self._goi = importlib.import_module("bds_chi_tra")
+        self._bat_dau = time.perf_counter()
 
     def chay(self, giai_doan: str) -> None:
         """Chạy một giai đoạn rồi in dòng báo xong.
@@ -51,6 +57,8 @@ class BoDieuPhoi:
         """
         nhat_ky.info("Bắt đầu giai đoạn %s", giai_doan)
         getattr(self, "_" + giai_doan.replace("-", "_"))()
+        if giai_doan in ("phan-tich", "bieu-do"):
+            self._ghi_tom_tat()
         print(f"[xong] {giai_doan}")
 
     def _ham(self, ten: str):
@@ -105,6 +113,40 @@ class BoDieuPhoi:
         hinh = self._ham("ve_bieu_do")(sach, self._tep("thu_muc_hinh"))
         nhat_ky.info("bieu-do: vào %d dòng, ra %d hình", len(sach), len(hinh))
 
+    def _ghi_tom_tat(self) -> None:
+        """Dựng lại tom_tat.json từ các tệp đã sinh ra."""
+        truoc = self._doc_bang("tep_trung_gian")
+        sach = self._doc_bang("tep_sach")
+        noi_dung = self._cau_hinh.noi_dung
+        nguon = []
+        for ten in ("tin_rao", "thu_nhap", "dan_so"):
+            duong_dan = Path(self._cau_hinh.nap["thu_muc_raw"]) / self._cau_hinh.nap[ten]["ten_tep"]
+            loai = "json" if duong_dan.suffix == ".json" else "excel"
+            nguon.append({"ten": ten, "loai": loai, "duong_dan": duong_dan.as_posix()})
+        tom_tat = {
+            "nhom": noi_dung["nhom"],
+            "thanh_vien": noi_dung["thanh_vien"],
+            "cau_hoi": noi_dung["cau_hoi"],
+            "nguon_du_lieu": nguon,
+            "so_dong_tho": len(truoc),
+            "so_dong_sach": len(sach),
+            "thong_ke_lam_sach": self._ham("thong_ke_lam_sach")(truoc, sach),
+            "ket_qua": self._ham("tra_loi_cau_hoi")(sach),
+            "hinh": self._liet_ke("thu_muc_hinh", "*.png"),
+            "bang": self._liet_ke("thu_muc_bang", "*.csv"),
+            "seed": noi_dung["seed"],
+            "phien_ban_python": platform.python_version(),
+            "thoi_gian_chay_giay": round(time.perf_counter() - self._bat_dau, 1),
+        }
+        tep = self._tep("tep_tom_tat")
+        tep.parent.mkdir(parents=True, exist_ok=True)
+        van_ban = json.dumps(tom_tat, ensure_ascii=False, indent=2, default=lambda x: x.item())
+        tep.write_text(van_ban, encoding="utf-8")
+
+    def _liet_ke(self, khoa: str, mau: str) -> list[str]:
+        thu_muc = Path(self._khoi[khoa])
+        return [(thu_muc / t.name).as_posix() for t in sorted(self._tep(khoa).glob(mau))]
+
 
 def ghi_nhat_ky(tep: Path) -> None:
     """Ghi nhật ký của lần chạy gần nhất vào tệp.
@@ -130,11 +172,19 @@ def main(doi_so: list[str] | None = None) -> int:
     """
     tham_so = doc_tham_so(doi_so)
     sys.path.insert(0, str(THU_MUC_MA))
-    cau_hinh = importlib.import_module("bds_chi_tra.cau_hinh").CauHinh.tu_tep(tham_so.cau_hinh)
-    ghi_nhat_ky(cau_hinh.duong_dan(cau_hinh.noi_dung["chay"]["tep_nhat_ky"]))
-    dieu_phoi = BoDieuPhoi(cau_hinh)
-    for giai_doan in GIAI_DOAN if tham_so.giai_doan == "tat-ca" else (tham_so.giai_doan,):
-        dieu_phoi.chay(giai_doan)
+    try:
+        cau_hinh = importlib.import_module("bds_chi_tra.cau_hinh").CauHinh.tu_tep(tham_so.cau_hinh)
+        ghi_nhat_ky(cau_hinh.duong_dan(cau_hinh.noi_dung["chay"]["tep_nhat_ky"]))
+        random.seed(cau_hinh.noi_dung["seed"])
+        np.random.seed(cau_hinh.noi_dung["seed"])
+        dieu_phoi = BoDieuPhoi(cau_hinh)
+        for giai_doan in GIAI_DOAN if tham_so.giai_doan == "tat-ca" else (tham_so.giai_doan,):
+            dieu_phoi.chay(giai_doan)
+    except Exception as loi:  # chặn truy vết tràn ra màn hình theo mục 5.3
+        nhat_ky.exception("Chương trình dừng vì lỗi")
+        thong_bao = f"thiếu khóa hoặc cột {loi}" if isinstance(loi, KeyError) else str(loi)
+        print(f"[loi] {thong_bao}", file=sys.stderr)
+        return 1
     return 0
 
 
