@@ -71,3 +71,21 @@ class NguonThuNhapExcel(NguonDuLieu):
         for cot in self._ten_cot[1:]:
             bang[cot] = pd.to_numeric(bang[cot], errors="coerce")
         return bang
+
+
+class NguonDanSoExcel(NguonThuNhapExcel):
+    """Diện tích (km2), dân số trung bình (nghìn người) và mật độ dân số.
+
+    Bố cục tiêu đề giống bảng thu nhập nên dùng lại cách đọc của lớp cha, sau đó
+    kiểm tra thêm các cột bắt buộc cho phân tích.
+    """
+
+    COT_BAT_BUOC = ("ten_tinh", "dan_so_nghin_nguoi", "mat_do_nguoi_km2")
+
+    def doc(self) -> pd.DataFrame:
+        """Đọc bảng dân số và kiểm tra cột bắt buộc."""
+        bang = super().doc()
+        thieu = [cot for cot in self.COT_BAT_BUOC if cot not in bang.columns]
+        if thieu:
+            raise ThieuCotError(self.duong_dan.name, thieu)
+        return bang
