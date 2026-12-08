@@ -1,94 +1,92 @@
 """Kiểm thử khâu nạp và ghép nguồn."""
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 
-from bds_chi_tra import nap_du_lieu
+from bds_chi_tra import nap, nap_du_lieu
 from bds_chi_tra.cau_hinh import CauHinh
-from bds_chi_tra.lop_co_so import CauHinhError, DuLieuRongError, NguonDuLieu, ThieuCotError
-from bds_chi_tra.nap import BoGhepNguon, NguonJsonTinRao, NguonThuNhapExcel
+from bds_chi_tra.lop_co_so import (
+    CauHinhError,
+    DuLieuRongError,
+    NguonKhongDocDuocError,
+    ThieuCotError,
+)
+from bds_chi_tra.nap import BoGhepNguon
 
 MAU = Path(__file__).parent / "du_lieu_mau"
-DOI_TEN = {"ad_id": "ma_tin", "region_name": "ten_tinh", "size": "dien_tich_m2"}
-COT_THU_NHAP = ["ten_tinh", "thu_nhap_nghin_dong_thang"]
-COT_DAN_SO = ["ten_tinh", "dien_tich_km2", "dan_so_nghin_nguoi", "mat_do_nguoi_km2"]
+TEN_TEP = ("tin_rao.json", "thu_nhap.xlsx", "dan_so.xlsx")
 
 
-def ghi_json(thu_muc, ban_ghi):
-    tep = thu_muc / "tin.json"
-    tep.write_text(json.dumps(ban_ghi), encoding="utf-8")
-    return tep
+@pytest.fixture
+def thu_muc(tmp_path, monkeypatch):
+    """Chép dữ liệu mẫu vào thư mục tạm và trỏ nap_du_lieu tới cấu hình thử."""
+    for ten in TEN_TEP:
+        shutil.copy(MAU / ten, tmp_path / ten)
+    cau_hinh = CauHinh.tu_tep(nap.TEP_CAU_HINH).noi_dung
+    for khoa, ten in zip(("tin_rao", "thu_nhap", "dan_so"), TEN_TEP):
+        cau_hinh["nap"][khoa]["ten_tep"] = ten
+    tep = tmp_path / "cau_hinh.yaml"
+    tep.write_text(yaml.safe_dump(cau_hinh, allow_unicode=True), encoding="utf-8")
+    monkeypatch.setattr(nap, "TEP_CAU_HINH", tep)
+    return tmp_path
 
 
-def tao_cau_hinh(thu_muc):
-    def excel(ten, cot):
-        return {"duong_dan": str(MAU / ten), "so_dong_tieu_de": 4, "ten_cot": cot}
-
-    noi_dung = {
-        "nap": {
-            "tin_rao": {"duong_dan": str(MAU / "tin_rao.json"), "doi_ten_cot": DOI_TEN},
-            "thu_nhap": excel("thu_nhap.xlsx", COT_THU_NHAP),
-            "dan_so": excel("dan_so.xlsx", COT_DAN_SO),
-        }
-    }
-    tep = thu_muc / "cau_hinh.yaml"
-    tep.write_text(json.dumps(noi_dung), encoding="utf-8")  # JSON cũng là YAML hợp lệ
-    return tep
+def doc_tin(thu_muc):
+    return json.loads((thu_muc / "tin_rao.json").read_text(encoding="utf-8"))
 
 
-def test_nap_giu_nguyen_so_dong_va_ghep_lech_dau(tmp_path):
-    bang = nap_du_lieu(tao_cau_hinh(tmp_path))
-    assert len(bang) == 6
+def ghi_tin(thu_muc, ban_ghi):
+    (thu_muc / "tin_rao.json").write_text(json.dumps(ban_ghi), encoding="utf-8")
+
+
+def test_nap_du_lieu_giu_nguyen_so_dong(thu_muc):
+    assert len(nap_du_lieu(thu_muc)) == 6
+
+
+def test_nap_du_lieu_ghep_ten_tinh_lech_dau(thu_muc):
+    bang = nap_du_lieu(thu_muc)
     khanh_hoa = bang[bang["khoa_tinh"] == "khanhhoa"]
     assert khanh_hoa["thu_nhap_nghin_dong_thang"].tolist() == [5000]
     hcm = bang[bang["khoa_tinh"] == "tphochiminh"]
     assert hcm["dan_so_nghin_nguoi"].tolist() == [9550, 9550]
 
 
-def test_tinh_khong_khop_de_trong(tmp_path):
-    bang = nap_du_lieu(tao_cau_hinh(tmp_path))
+def test_nap_du_lieu_tinh_khong_khop(thu_muc, caplog):
+    bang = nap_du_lieu(thu_muc)
     la = bang[bang["ten_tinh"] == "Tỉnh Không Có"]
     assert la["thu_nhap_nghin_dong_thang"].isna().all()
+    assert "Tỉnh Không Có" in caplog.text
 
 
-def test_ghi_nhan_khoa_khong_khop():
-    bo_ghep = BoGhepNguon(
-        NguonJsonTinRao(MAU / "tin_rao.json", DOI_TEN),
-        [NguonThuNhapExcel(MAU / "thu_nhap.xlsx", COT_THU_NHAP, 4)],
-    )
-    bo_ghep.ghep()
-    assert len(bo_ghep) == 2
-    assert bo_ghep.khoa_khong_khop == {"thu_nhap.xlsx": ["Tỉnh Không Có"]}
-
-
-@pytest.mark.parametrize(
-    "ten", ["TP.Hồ Chí Minh", "TP. Hồ Chí Minh", "Tp Hồ Chí Minh"]
-)
-def test_tao_khoa_tinh(ten):
-    assert BoGhepNguon.tao_khoa_tinh(ten) == "tphochiminh"
-
-
-def test_bang_rong(tmp_path):
+def test_nap_du_lieu_bang_rong(thu_muc):
+    ghi_tin(thu_muc, [])
     with pytest.raises(DuLieuRongError):
-        NguonJsonTinRao(ghi_json(tmp_path, []), DOI_TEN).doc()
+        nap_du_lieu(thu_muc)
 
 
-def test_thieu_cot_neu_ro_tep_va_cot(tmp_path):
-    tep = ghi_json(tmp_path, [{"ad_id": 1, "size": 10}])
-    with pytest.raises(ThieuCotError, match="tin.json.*region_name"):
-        NguonJsonTinRao(tep, DOI_TEN).doc()
+def test_nap_du_lieu_thieu_cot(thu_muc):
+    ghi_tin(thu_muc, [{k: v for k, v in r.items() if k != "price"} for r in doc_tin(thu_muc)])
+    with pytest.raises(ThieuCotError, match="tin_rao.json.*price"):
+        nap_du_lieu(thu_muc)
 
 
-def test_cot_toan_gia_tri_thieu(tmp_path):
-    tep = ghi_json(tmp_path, [{"ad_id": 1, "region_name": "Hà Nội", "size": None}])
-    assert NguonJsonTinRao(tep, DOI_TEN).doc()["dien_tich_m2"].isna().all()
+def test_nap_du_lieu_cot_toan_gia_tri_thieu(thu_muc):
+    ghi_tin(thu_muc, [{**r, "size": None} for r in doc_tin(thu_muc)])
+    assert nap_du_lieu(thu_muc)["dien_tich_m2"].isna().all()
 
 
-def test_khong_tao_duoc_lop_truu_tuong():
-    with pytest.raises(TypeError):
-        NguonDuLieu("x")
+def test_nap_du_lieu_thieu_tep(tmp_path):
+    with pytest.raises(NguonKhongDocDuocError):
+        nap_du_lieu(tmp_path)
+
+
+@pytest.mark.parametrize("ten", ["TP.Hồ Chí Minh", "TP. Hồ Chí Minh", "Tp Hồ Chí Minh"])
+def test_tao_khoa_tinh_cac_cach_viet(ten):
+    assert BoGhepNguon.tao_khoa_tinh(ten) == "tphochiminh"
 
 
 def test_cau_hinh_thieu_khoi_nap():
