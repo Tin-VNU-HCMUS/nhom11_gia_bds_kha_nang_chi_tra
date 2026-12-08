@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from .cau_hinh import CauHinh
 from .lop_co_so import DuLieuRongError, LoiDuAn, NguonDuLieu, ThieuCotError
 
 nhat_ky = logging.getLogger(__name__)
@@ -172,3 +173,28 @@ class BoGhepNguon:
                 nguon.duong_dan.name, so_dong_truoc, len(ket_qua),
             )
         return ket_qua
+
+
+def nap_du_lieu(duong_dan_cau_hinh: str | Path = "cau_hinh.yaml") -> pd.DataFrame:
+    """Đọc ba nguồn theo cấu hình và trả về một bảng đã ghép.
+
+    Args:
+        duong_dan_cau_hinh: Đường dẫn tệp ``cau_hinh.yaml``.
+
+    Returns:
+        Bảng cấp tin rao kèm thu nhập, diện tích và dân số của tỉnh.
+    """
+    cau_hinh = CauHinh.tu_tep(duong_dan_cau_hinh)
+    khoi = cau_hinh.nap
+    tin_rao = NguonJsonTinRao(
+        cau_hinh.duong_dan_nguon("tin_rao"), khoi["tin_rao"]["doi_ten_cot"]
+    )
+    nguon_phu = [
+        lop(
+            cau_hinh.duong_dan_nguon(ten),
+            khoi[ten]["ten_cot"],
+            khoi[ten]["so_dong_tieu_de"],
+        )
+        for ten, lop in (("thu_nhap", NguonThuNhapExcel), ("dan_so", NguonDanSoExcel))
+    ]
+    return BoGhepNguon(tin_rao, nguon_phu, khoi.get("bi_danh_tinh")).ghep()
