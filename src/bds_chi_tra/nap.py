@@ -56,8 +56,8 @@ class NguonJsonTinRao(NguonDuLieu):
         return bang[list(self._doi_ten_cot)].rename(columns=self._doi_ten_cot)
 
 
-class NguonThuNhapExcel(NguonDuLieu):
-    """Thu nhập bình quân đầu người một tháng (nghìn đồng).
+class NguonExcelBang(NguonDuLieu):
+    """Bảng thống kê cấp tỉnh dạng Excel có nhiều dòng tiêu đề.
 
     Args:
         duong_dan: Đường dẫn tệp Excel.
@@ -90,24 +90,6 @@ class NguonThuNhapExcel(NguonDuLieu):
         bang = bang.dropna(subset=self._ten_cot[1:], how="all").reset_index(drop=True)
         for cot in self._ten_cot[1:]:
             bang[cot] = pd.to_numeric(bang[cot], errors="coerce")
-        return bang
-
-
-class NguonDanSoExcel(NguonThuNhapExcel):
-    """Diện tích (km2), dân số trung bình (nghìn người) và mật độ dân số.
-
-    Bố cục tiêu đề giống bảng thu nhập nên dùng lại cách đọc của lớp cha, sau đó
-    kiểm tra thêm các cột bắt buộc cho phân tích.
-    """
-
-    COT_BAT_BUOC = ("ten_tinh", "dan_so_nghin_nguoi", "mat_do_nguoi_km2")
-
-    def doc(self) -> pd.DataFrame:
-        """Đọc bảng dân số và kiểm tra cột bắt buộc."""
-        bang = super().doc()
-        thieu = [cot for cot in self.COT_BAT_BUOC if cot not in bang.columns]
-        if thieu:
-            raise ThieuCotError(self.duong_dan.name, thieu)
         return bang
 
 
@@ -146,8 +128,10 @@ class BoGhepNguon:
             thu_muc / khoi["tin_rao"]["ten_tep"], khoi["tin_rao"]["doi_ten_cot"]
         )
         nguon_phu = [
-            lop(thu_muc / khoi[ten]["ten_tep"], khoi[ten]["ten_cot"], khoi[ten]["so_dong_tieu_de"])
-            for ten, lop in (("thu_nhap", NguonThuNhapExcel), ("dan_so", NguonDanSoExcel))
+            NguonExcelBang(
+                thu_muc / khoi[ten]["ten_tep"], khoi[ten]["ten_cot"], khoi[ten]["so_dong_tieu_de"]
+            )
+            for ten in ("thu_nhap", "dan_so")
         ]
         return cls(tin_rao, nguon_phu, khoi.get("bi_danh_tinh"))
 
