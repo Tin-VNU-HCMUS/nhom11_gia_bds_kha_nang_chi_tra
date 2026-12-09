@@ -56,3 +56,43 @@ chay:
   # Mỗi dòng sinh một bảng CSV bằng tong_hop(df, theo).
   bang:
     b1_tong_hop_theo_tinh: [ten_tinh]
+
+lam_sach:
+  cot_bat_buoc:
+    - ma_tin
+    - thoi_diem_dang
+    - loai_bds
+    - gia_dong
+    - dien_tich_m2
+    - so_phong
+  gia_tri_thieu:
+    dien_tich_m2: giu_nguyen
+    so_phong: giu_nguyen
+  trung_lap:
+    khoa: ma_tin
+    cot_thoi_gian: thoi_diem_dang
+    neu_trung_thoi_gian: giu_ban_cuoi_cung_trong_nguon
+  kieu_du_lieu:
+    thoi_diem_dang: datetime_mili_giay_utc
+    so_phong: Int64
+    gia_dong: numeric
+    dien_tich_m2: numeric
+  danh_muc:
+    loai_bds:
+      "Căn hộ/Chung cư": "Căn hộ/Chung cư"
+      "Nhà ở": "Nhà ở"
+      "Đất": "Đất"
+  nguong:
+    gia_dong:
+      toi_thieu_lon_hon: 0
+    dien_tich_m2:
+      toi_thieu_lon_hon: 0
+      # Phân vị 99% quan sát được riêng trong từng nhóm loại bất động sản.
+      toi_da_theo_loai_bds:
+        "Căn hộ/Chung cư": 179.2
+        "Nhà ở": 642.116
+        "Đất": 16988.98
+    don_gia_trieu_m2:
+      # Phân vị 1% và 99% trên các tin có giá và diện tích hợp lệ.
+      toi_thieu: 0.5214981818
+      toi_da: 383.89614035
