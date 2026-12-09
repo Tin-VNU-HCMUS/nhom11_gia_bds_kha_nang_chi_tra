@@ -1,11 +1,15 @@
 """Làm sạch và thống kê chất lượng dữ liệu tin rao bất động sản."""
 
 import logging
+import unicodedata
 from typing import Any
 
 import pandas as pd
+from pandas.api.types import is_datetime64_any_dtype, is_integer_dtype
 
+from .cau_hinh import CauHinh
 from .lop_co_so import CauHinhError, DuLieuRongError, ThieuCotError
+from .nap import TEP_CAU_HINH
 
 nhat_ky = logging.getLogger(__name__)
 
@@ -188,4 +192,29 @@ class BoLamSach:
                 ket_qua[cot] = gia_tri.mask(khong_nguyen).astype("Int64")
             elif kieu == "numeric":
                 ket_qua[cot] = pd.to_numeric(ket_qua[cot], errors="coerce")
+        return ket_qua
+
+    def chuan_hoa_danh_muc(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Chuẩn hóa nhãn loại bất động sản theo cấu hình.
+
+        Tham so:
+            df: Bảng cần chuẩn hóa danh mục.
+
+        Tra ve:
+            Bản sao DataFrame với nhãn đã ánh xạ.
+
+        Ngoai le:
+            Không phát sinh ngoại lệ riêng.
+        """
+        ket_qua = df.copy(deep=True)
+        bang_anh_xa = self._cau_hinh["danh_muc"]["loai_bds"]
+        anh_xa = {
+            self.khoa_danh_muc(nhan): ten_chuan
+            for nhan, ten_chuan in bang_anh_xa.items()
+        }
+        def chuan_hoa(gia_tri: object) -> object:
+            if pd.isna(gia_tri):
+                return gia_tri
+            return anh_xa.get(self.khoa_danh_muc(gia_tri), gia_tri)
+        ket_qua["loai_bds"] = ket_qua["loai_bds"].map(chuan_hoa)
         return ket_qua
