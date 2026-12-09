@@ -56,3 +56,60 @@ chay:
   # Mỗi dòng sinh một bảng CSV bằng tong_hop(df, theo).
   bang:
     b1_tong_hop_theo_tinh: [ten_tinh]
+
+lam_sach:
+  cot_bat_buoc:
+    - ma_tin
+    - thoi_diem_dang
+    - loai_bds
+    - gia_dong
+    - dien_tich_m2
+    - so_phong
+    - phuong_xa
+    - quan_huyen
+    - ten_tinh
+    - khoa_tinh
+    - thu_nhap_nghin_dong_thang
+    - dien_tich_km2
+    - dan_so_nghin_nguoi
+    - mat_do_nguoi_km2
+
+  xu_ly_gia_tri_thieu:
+    loai_dong:
+      - ma_tin
+      - thoi_diem_dang
+      - loai_bds
+      - gia_dong
+      - ten_tinh
+      - khoa_tinh
+    giu_nguyen:
+      - dien_tich_m2
+      - so_phong
+      - phuong_xa
+      - quan_huyen
+      - thu_nhap_nghin_dong_thang
+      - dien_tich_km2
+      - dan_so_nghin_nguoi
+      - mat_do_nguoi_km2
+
+  chuan_hoa:
+    ten_tinh:
+      tphochiminh: "Tp Hồ Chí Minh"
+      khanhhoa: "Khánh Hòa"
+      hoabinh: "Hòa Bình"
+      thanhhoa: "Thanh Hóa"
+      thuathienhue: "Thừa Thiên Huế"
+    loai_bds:
+      canhochungcu: "Căn hộ/Chung cư"
+      nhao: "Nhà ở"
+      dat: "Đất"
+
+  loc_ngoai_lai:
+    dien_tich_m2:
+      toi_thieu: 1.0
+      toi_da: 5000.0
+    gia_dong:
+      toi_thieu: 1
+    don_gia_trieu_m2:
+      toi_thieu: 0.520033
+      toi_da: 383.939649
