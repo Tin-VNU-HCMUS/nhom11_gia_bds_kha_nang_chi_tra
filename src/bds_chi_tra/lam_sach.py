@@ -164,3 +164,28 @@ class BoLamSach:
         ket_qua = ket_qua.drop_duplicates(subset=cot_khoa, keep="last")
         ket_qua = ket_qua.sort_values(cot_thu_tu, kind="stable")
         return ket_qua.drop(columns=cot_thu_tu).reset_index(drop=True)
+
+    def chuyen_kieu_du_lieu(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Chuyển các cột theo kiểu được khai báo trong cấu hình.
+
+        Tham so:
+            df: Bảng dữ liệu cần chuyển kiểu.
+
+        Tra ve:
+            Bản sao DataFrame với kiểu dữ liệu phù hợp.
+
+        Ngoai le:
+            Không phát sinh ngoại lệ riêng.
+        """
+        ket_qua = df.copy(deep=True)
+        for cot, kieu in self._cau_hinh["kieu_du_lieu"].items():
+            if kieu == "datetime_mili_giay_utc":
+                gia_tri = pd.to_numeric(ket_qua[cot], errors="coerce")
+                ket_qua[cot] = pd.to_datetime(gia_tri, unit="ms", utc=True, errors="coerce")
+            elif kieu == "Int64":
+                gia_tri = pd.to_numeric(ket_qua[cot], errors="coerce")
+                khong_nguyen = gia_tri.notna() & (gia_tri % 1 != 0)
+                ket_qua[cot] = gia_tri.mask(khong_nguyen).astype("Int64")
+            elif kieu == "numeric":
+                ket_qua[cot] = pd.to_numeric(ket_qua[cot], errors="coerce")
+        return ket_qua
