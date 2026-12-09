@@ -142,3 +142,25 @@ class BoLamSach:
             if so_thieu:
                 nhat_ky.info("lam_sach: giữ nguyên %d giá trị thiếu tại cột %s", so_thieu, cot, )
         return ket_qua
+
+    def xoa_ban_ghi_trung(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Giữ bản mới nhất cho mỗi mã tin.
+
+        Tham so:
+            df: Bảng đã chuyển thời điểm đăng sang datetime.
+
+        Tra ve:
+            Bảng mỗi mã tin có tối đa một dòng.
+
+        Ngoai le:
+            Không phát sinh ngoại lệ riêng.
+        """
+        cot_khoa = self._cau_hinh["trung_lap"]["khoa"]
+        cot_thoi_gian = self._cau_hinh["trung_lap"]["cot_thoi_gian"]
+        ket_qua = df.copy(deep=True).reset_index(drop=True)
+        cot_thu_tu = "__vi_tri_goc_tv2__"
+        ket_qua[cot_thu_tu] = range(len(ket_qua))
+        ket_qua = ket_qua.sort_values(cot_thoi_gian, kind="stable")
+        ket_qua = ket_qua.drop_duplicates(subset=cot_khoa, keep="last")
+        ket_qua = ket_qua.sort_values(cot_thu_tu, kind="stable")
+        return ket_qua.drop(columns=cot_thu_tu).reset_index(drop=True)
