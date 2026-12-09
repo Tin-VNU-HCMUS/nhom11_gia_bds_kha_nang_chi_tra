@@ -1,4 +1,15 @@
-"""Thống kê chất lượng dữ liệu của khâu làm sạch."""
+"""Làm sạch và thống kê chất lượng dữ liệu tin rao bất động sản."""
+
+import logging
+from typing import Any
+
+import pandas as pd
+
+from .lop_co_so import CauHinhError, DuLieuRongError, ThieuCotError
+
+nhat_ky = logging.getLogger(__name__)
+
+
 
 
 class ThongKeLamSach:
@@ -92,3 +103,42 @@ class ThongKeLamSach:
             f"kieu_sai={self.kieu_sai}, "
             f"danh_muc_chuan_hoa={self.danh_muc_chuan_hoa})"
         )
+
+
+class BoLamSach:
+    """Thực hiện các bước làm sạch trên bản sao của DataFrame.
+
+    Tham so:
+        cau_hinh: Khối cấu hình làm sạch của dự án.
+
+    Tra ve:
+        Một bộ làm sạch đã nhận cấu hình.
+
+    Ngoai le:
+        Không phát sinh ngoại lệ khi chỉ khởi tạo.
+    """
+
+    def __init__(self, cau_hinh: dict[str, Any]) -> None:
+        self._cau_hinh = cau_hinh
+
+
+    def xu_ly_gia_tri_thieu(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Giữ thiếu theo chính sách riêng của từng cột.
+
+        Tham so:
+            df: Bảng dữ liệu đầu vào.
+
+        Tra ve:
+            Bản sao DataFrame, không thay đổi giá trị thiếu.
+
+        Ngoai le:
+            Không phát sinh ngoại lệ riêng.
+        """
+        ket_qua = df.copy(deep=True)
+        for cot, chinh_sach in self._cau_hinh["gia_tri_thieu"].items():
+            if chinh_sach != "giu_nguyen":
+                raise CauHinhError(f"Chính sách thiếu chưa được hỗ trợ: {cot}")
+            so_thieu = int(ket_qua[cot].isna().sum())
+            if so_thieu:
+                nhat_ky.info("lam_sach: giữ nguyên %d giá trị thiếu tại cột %s", so_thieu, cot, )
+        return ket_qua
