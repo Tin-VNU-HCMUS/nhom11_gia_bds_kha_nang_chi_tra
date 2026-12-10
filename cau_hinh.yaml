@@ -96,3 +96,11 @@ lam_sach:
       # Phân vị 1% và 99% trên các tin có giá và diện tích hợp lệ.
       toi_thieu: 0.5214981818
       toi_da: 383.89614035
+
+phan_tich:
+  tep_vung_kinh_te: data/external/vung_kinh_te.csv
+  so_tinh_chuan: 63
+  dien_tich_tieu_chuan_m2: 60
+  so_thang_nam: 12
+  mau_so_dan_so: 100000
+  so_tin_toi_thieu_tinh: 5
