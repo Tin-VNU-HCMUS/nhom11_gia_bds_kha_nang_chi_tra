@@ -1,8 +1,11 @@
 """Phân tích chênh lệch đơn giá bất động sản và khả năng chi trả theo thu nhập."""
 
+from collections.abc import Iterable
 import logging
 from pathlib import Path
+from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from .cau_hinh import CauHinh
@@ -17,7 +20,15 @@ from .nap import BoGhepNguon
 
 nhat_ky = logging.getLogger(__name__)
 TEP_CAU_HINH = Path("cau_hinh.yaml")
+TEP_VUNG_MAU = Path("tests/du_lieu_mau/vung_kinh_te.csv")
 COT_BANG_VUNG = ("ten_tinh", "vung_kinh_te")
+COT_DON_GIA = ("gia_dong", "dien_tich_m2")
+COT_CHI_SO_TINH = (
+    "gia_dong",
+    "dien_tich_m2",
+    "thu_nhap_nghin_dong_thang",
+    "dan_so_nghin_nguoi",
+)
 
 
 class BangTraVung:
@@ -144,3 +155,170 @@ class BangTraVung:
         if khong_khop:
             nhat_ky.warning("gan_vung: %d dòng không ánh xạ được vùng kinh tế", khong_khop)
         return ket_qua
+
+
+def _tao_bang_vung_mac_dinh() -> BangTraVung:
+    try:
+        return BangTraVung.tu_cau_hinh()
+    except (NguonKhongDocDuocError, CauHinhError):
+        return BangTraVung(TEP_VUNG_MAU)
+
+
+class PhanTichKhaNangChiTra:
+    """Tính toán đơn giá, số năm thu nhập, mật độ tin rao và tương quan theo địa phương.
+
+    Tham so:
+        bang_tra_vung: Đối tượng tra cứu 63 tỉnh sang 6 vùng kinh tế (None tự nạp mặc định).
+        dien_tich_chuan: Diện tích bất động sản tiêu chuẩn tính bằng m2 (mặc định 60.0).
+        so_thang_nam: Số tháng thu nhập quy đổi trong một năm (mặc định 12).
+        mau_so_dan_so: Quy mô dân số chuẩn hóa mật độ tin rao (mặc định 100000).
+        so_tin_toi_thieu_tinh: Ngưỡng số tin tối thiểu của một tỉnh khi tính tương quan.
+
+    Ngoai le:
+        CauHinhError: Tham số diện tích chuẩn, số tháng hoặc mẫu số dân số không dương.
+    """
+
+    def __init__(
+        self,
+        bang_tra_vung: BangTraVung | None = None,
+        dien_tich_chuan: float = 60.0,
+        so_thang_nam: int = 12,
+        mau_so_dan_so: float = 100_000.0,
+        so_tin_toi_thieu_tinh: int = 5,
+    ) -> None:
+        if dien_tich_chuan <= 0 or so_thang_nam <= 0 or mau_so_dan_so <= 0:
+            raise CauHinhError("Tham số diện tích chuẩn, số tháng và mẫu số dân số phải dương")
+        self._bang_tra_vung = bang_tra_vung or _tao_bang_vung_mac_dinh()
+        self._dien_tich_chuan = float(dien_tich_chuan)
+        self._so_thang_nam = int(so_thang_nam)
+        self._mau_so_dan_so = float(mau_so_dan_so)
+        self._so_tin_toi_thieu_tinh = int(so_tin_toi_thieu_tinh)
+
+    @classmethod
+    def tu_cau_hinh(cls, cau_hinh: CauHinh | None = None) -> "PhanTichKhaNangChiTra":
+        """Khởi tạo bộ phân tích từ đối tượng ``CauHinh``.
+
+        Tham so:
+            cau_hinh: Đối tượng cấu hình đã kiểm tra, None sẽ đọc từ ``TEP_CAU_HINH``.
+
+        Tra ve:
+            Đối tượng ``PhanTichKhaNangChiTra`` với các tham số đọc từ cấu hình.
+        """
+        ch = cau_hinh or CauHinh.tu_tep(TEP_CAU_HINH)
+        khoi_pt = ch.noi_dung.get("phan_tich", {})
+        bang_vung = BangTraVung.tu_cau_hinh(ch)
+        return cls(
+            bang_tra_vung=bang_vung,
+            dien_tich_chuan=khoi_pt.get("dien_tich_tieu_chuan_m2", 60.0),
+            so_thang_nam=khoi_pt.get("so_thang_nam", 12),
+            mau_so_dan_so=khoi_pt.get("mau_so_dan_so", 100_000.0),
+            so_tin_toi_thieu_tinh=khoi_pt.get("so_tin_toi_thieu_tinh", 5),
+        )
+
+    @property
+    def bang_tra_vung(self) -> BangTraVung:
+        """Đối tượng bảng tra cứu vùng kinh tế đang sử dụng."""
+        return self._bang_tra_vung
+
+    @property
+    def dien_tich_chuan(self) -> float:
+        """Diện tích bất động sản tiêu chuẩn (m2)."""
+        return self._dien_tich_chuan
+
+    @property
+    def so_thang_nam(self) -> int:
+        """Số tháng thu nhập trong một năm."""
+        return self._so_thang_nam
+
+    def __repr__(self) -> str:
+        return (
+            f"PhanTichKhaNangChiTra(dien_tich_chuan={self._dien_tich_chuan}, "
+            f"so_thang_nam={self._so_thang_nam})"
+        )
+
+    def _kiem_tra_bang(self, df: pd.DataFrame, cot_bat_buoc: Iterable[str]) -> pd.DataFrame:
+        if df.empty:
+            raise DuLieuRongError("Bảng dữ liệu truyền vào phân tích đang rỗng")
+        thieu = [cot for cot in cot_bat_buoc if cot not in df.columns]
+        if thieu:
+            raise ThieuCotError("df", thieu)
+        return df.copy()
+
+    def tinh_don_gia(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Tính cột dẫn xuất ``don_gia_trieu_m2`` cho từng tin rao hợp lệ.
+
+        Tham so:
+            df: Bảng dữ liệu có cột ``gia_dong`` và ``dien_tich_m2``.
+
+        Tra ve:
+            Bản sao bảng dữ liệu chỉ giữ dòng hợp lệ kèm cột ``don_gia_trieu_m2``.
+
+        Ngoai le:
+            DuLieuRongError: Bảng rỗng hoặc không còn dòng nào có giá và diện tích dương.
+            ThieuCotError: Thiếu cột ``gia_dong`` hoặc ``dien_tich_m2``.
+        """
+        bang = self._kiem_tra_bang(df, COT_DON_GIA)
+        gia = pd.to_numeric(bang["gia_dong"], errors="coerce")
+        dien_tich = pd.to_numeric(bang["dien_tich_m2"], errors="coerce")
+        hop_le = (gia > 0) & (dien_tich > 0)
+        bang = bang.loc[hop_le].copy()
+        if bang.empty:
+            raise DuLieuRongError("Không có bản ghi nào có gia_dong và dien_tich_m2 hợp lệ")
+        bang["don_gia_trieu_m2"] = (
+            gia.loc[hop_le].to_numpy(dtype=float)
+            / dien_tich.loc[hop_le].to_numpy(dtype=float)
+            / 1_000_000.0
+        )
+        return bang
+
+    def tong_hop_theo_tinh(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Tổng hợp đơn giá trung vị, mật độ tin và số năm thu nhập theo từng tỉnh/thành.
+
+        Tham so:
+            df: Bảng dữ liệu bất động sản đã ghép thu nhập và dân số.
+
+        Tra ve:
+            Bảng tổng hợp mỗi dòng là một tỉnh/thành phố kèm các chỉ số khả năng chi trả.
+
+        Ngoai le:
+            DuLieuRongError: Bảng đầu vào rỗng hoặc không có dữ liệu hợp lệ.
+            ThieuCotError: Thiếu cột định danh tỉnh hoặc cột chỉ số bắt buộc.
+        """
+        bang = self._kiem_tra_bang(df, COT_CHI_SO_TINH)
+        if "khoa_tinh" not in bang.columns and "ten_tinh" not in bang.columns:
+            raise ThieuCotError("df", ["ten_tinh"])
+        if "vung_kinh_te" not in bang.columns:
+            bang = self._bang_tra_vung.gan_vung(bang)
+        bang = self.tinh_don_gia(bang)
+
+        cot_nhom = "khoa_tinh" if "khoa_tinh" in bang.columns else "ten_tinh"
+        phep_gom: dict[str, Any] = {
+            "so_tin": ("don_gia_trieu_m2", "count"),
+            "don_gia_trung_vi": ("don_gia_trieu_m2", "median"),
+            "dien_tich_trung_vi": ("dien_tich_m2", "median"),
+            "thu_nhap_nghin_dong_thang": ("thu_nhap_nghin_dong_thang", "first"),
+            "dan_so_nghin_nguoi": ("dan_so_nghin_nguoi", "first"),
+        }
+        if "ten_tinh" in bang.columns and cot_nhom != "ten_tinh":
+            phep_gom["ten_tinh"] = ("ten_tinh", "first")
+        if "vung_kinh_te" in bang.columns:
+            phep_gom["vung_kinh_te"] = ("vung_kinh_te", "first")
+        if "mat_do_nguoi_km2" in bang.columns:
+            phep_gom["mat_do_nguoi_km2"] = ("mat_do_nguoi_km2", "first")
+
+        kq = bang.groupby(cot_nhom, as_index=False).agg(**phep_gom)
+        dan_so_nguoi = kq["dan_so_nghin_nguoi"].to_numpy(dtype=float) * 1000.0
+        thu_nhap_trieu = kq["thu_nhap_nghin_dong_thang"].to_numpy(dtype=float) / 1000.0
+        don_gia = kq["don_gia_trung_vi"].to_numpy(dtype=float)
+
+        kq["mat_do_tin_100k_dan"] = np.where(
+            dan_so_nguoi > 0,
+            (kq["so_tin"].to_numpy(dtype=float) / dan_so_nguoi) * self._mau_so_dan_so,
+            np.nan,
+        )
+        kq["so_nam_thu_nhap"] = np.where(
+            thu_nhap_trieu > 0,
+            (don_gia * self._dien_tich_chuan) / (thu_nhap_trieu * self._so_thang_nam),
+            np.nan,
+        )
+        return kq.sort_values("so_nam_thu_nhap", ascending=False).reset_index(drop=True)
