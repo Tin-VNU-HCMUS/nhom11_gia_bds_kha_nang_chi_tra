@@ -194,6 +194,14 @@ class BoLamSach:
                 ket_qua[cot] = pd.to_numeric(ket_qua[cot], errors="coerce")
         return ket_qua
 
+    @staticmethod
+    def khoa_danh_muc(gia_tri: object) -> str:
+        """Tạo khóa so sánh nhãn, không làm thay đổi nhãn hiển thị."""
+        chuoi = str(gia_tri).strip().lower().replace("đ", "d")
+        tach = unicodedata.normalize("NFD", chuoi)
+        khong_dau = "".join(ky_tu for ky_tu in tach if not unicodedata.combining(ky_tu))
+        return "".join(ky_tu for ky_tu in khong_dau if ky_tu.isalnum())
+
     def chuan_hoa_danh_muc(self, df: pd.DataFrame) -> pd.DataFrame:
         """Chuẩn hóa nhãn loại bất động sản theo cấu hình.
 
@@ -218,3 +226,41 @@ class BoLamSach:
             return anh_xa.get(self.khoa_danh_muc(gia_tri), gia_tri)
         ket_qua["loai_bds"] = ket_qua["loai_bds"].map(chuan_hoa)
         return ket_qua
+
+    def loc_ngoai_lai(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Loại diện tích và đơn giá ngoài ngưỡng, ghi log theo từng lý do.
+
+        Tham so:
+            df: Bảng sau khi xử lý khóa, kiểu và danh mục.
+
+        Tra ve:
+            Bảng đã lọc các điều kiện ngoại lai.
+
+        Ngoai le:
+            Không phát sinh ngoại lệ riêng.
+        """
+        ket_qua = df.copy(deep=True)
+        nguong = self._cau_hinh["nguong"]
+        dien_tich = ket_qua["dien_tich_m2"]
+        min_area = float(nguong["dien_tich_m2"]["toi_thieu_lon_hon"])
+        mask = dien_tich.notna() & dien_tich.le(min_area)
+        nhat_ky.info("lam_sach: loại %d dòng diện tích không dương", int(mask.sum()))
+        ket_qua = ket_qua.loc[~mask].copy()
+
+        mask_lon = pd.Series(False, index=ket_qua.index)
+        for loai, gioi_han in nguong["dien_tich_m2"]["toi_da_theo_loai_bds"].items():
+            mask_lon |= (ket_qua["loai_bds"].eq(loai) & ket_qua["dien_tich_m2"].gt(float(gioi_han)))
+        nhat_ky.info("lam_sach: loại %d dòng vượt ngưỡng diện tích", int(mask_lon.sum()))
+        ket_qua = ket_qua.loc[~mask_lon].copy()
+
+        gia = ket_qua["gia_dong"]
+        mask_gia = gia.notna() & gia.le(float(nguong["gia_dong"]["toi_thieu_lon_hon"]))
+        nhat_ky.info("lam_sach: loại %d dòng giá không dương", int(mask_gia.sum()))
+        ket_qua = ket_qua.loc[~mask_gia].copy()
+
+        don_gia = ket_qua["gia_dong"] / ket_qua["dien_tich_m2"] / 1_000_000
+        co_du_lieu = ket_qua["gia_dong"].notna() & ket_qua["dien_tich_m2"].notna()
+        nguong_gia = nguong["don_gia_trieu_m2"]
+        mask_gia_ngoai = co_du_lieu & (don_gia.lt(float(nguong_gia["toi_thieu"])) | don_gia.gt(float(nguong_gia["toi_da"])))
+        nhat_ky.info("lam_sach: loại %d dòng đơn giá ngoài ngưỡng", int(mask_gia_ngoai.sum()))
+        return ket_qua.loc[~mask_gia_ngoai].copy().reset_index(drop=True)
