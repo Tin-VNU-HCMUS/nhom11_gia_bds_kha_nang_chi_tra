@@ -69,18 +69,15 @@ def test_tong_hop_bat_bien_so_lieu_tinh_tay(bang_mau_chuan: pd.DataFrame) -> Non
     """Đối chiếu bất biến các chỉ số của tong_hop với số liệu tính tay."""
     ket_qua = tong_hop(bang_mau_chuan, ["vung_kinh_te"]).set_index("vung_kinh_te")
 
-    # Đông Nam Bộ (TP.HCM): 5.4 tỷ / 60m2 = 90 triệu/m2; 5400 / (8 * 12) = 56.25 năm
     assert ket_qua.loc["Đông Nam Bộ", "so_tin"] == 5
     assert ket_qua.loc["Đông Nam Bộ", "don_gia_trung_vi"] == pytest.approx(90.0)
     assert ket_qua.loc["Đông Nam Bộ", "so_nam_thu_nhap"] == pytest.approx(56.25)
     assert ket_qua.loc["Đông Nam Bộ", "mat_do_tin_100k_dan"] == pytest.approx(5.0 / 95.0)
 
-    # Đồng bằng sông Hồng (Hà Nội): trung vị [50, 55, 55, 60, 55] = 55 triệu/m2
     assert ket_qua.loc["Đồng bằng sông Hồng", "don_gia_trung_vi"] == pytest.approx(55.0)
     assert ket_qua.loc["Đồng bằng sông Hồng", "so_nam_thu_nhap"] == pytest.approx(3300.0 / 90.0)
     assert ket_qua.loc["Đồng bằng sông Hồng", "mat_do_tin_100k_dan"] == pytest.approx(5.0 / 85.0)
 
-    # Đồng bằng sông Cửu Long (Cần Thơ): 1.5 tỷ / 60m2 = 25 triệu/m2; 1500 / (5 * 12) = 25 năm
     assert ket_qua.loc["Đồng bằng sông Cửu Long", "don_gia_trung_vi"] == pytest.approx(25.0)
     assert ket_qua.loc["Đồng bằng sông Cửu Long", "so_nam_thu_nhap"] == pytest.approx(25.0)
     assert ket_qua.loc["Đồng bằng sông Cửu Long", "mat_do_tin_100k_dan"] == pytest.approx(0.4)
@@ -112,3 +109,51 @@ def test_tra_loi_cau_hoi_bat_bien_ty_so_va_tuong_quan(bang_mau_chuan: pd.DataFra
         "spearman_mat_do_tin_dan_so",
     ):
         assert -1.0 <= float(kq[khoa_tq]) <= 1.0
+
+
+def test_tong_hop_bang_rong() -> None:
+    """Ca biên 1: Bảng đầu vào rỗng phải phát ngoại lệ DuLieuRongError."""
+    with pytest.raises(DuLieuRongError):
+        tong_hop(pd.DataFrame(), ["vung_kinh_te"])
+
+
+def test_tra_loi_cau_hoi_bang_rong() -> None:
+    """Ca biên 1: Bảng đầu vào rỗng ở tra_loi_cau_hoi phải phát DuLieuRongError."""
+    with pytest.raises(DuLieuRongError):
+        tra_loi_cau_hoi(pd.DataFrame())
+
+
+def test_tong_hop_thieu_cot_bat_buoc(bang_mau_chuan: pd.DataFrame) -> None:
+    """Ca biên 2: Thiếu cột bắt buộc phải phát ngoại lệ ThieuCotError."""
+    bang_thieu = bang_mau_chuan.drop(columns=["gia_dong"])
+    with pytest.raises(ThieuCotError):
+        tong_hop(bang_thieu, ["vung_kinh_te"])
+
+
+def test_tra_loi_cau_hoi_thieu_cot_bat_buoc(bang_mau_chuan: pd.DataFrame) -> None:
+    """Ca biên 2: Thiếu cột thu nhập khi trả lời câu hỏi phải phát ThieuCotError."""
+    bang_thieu = bang_mau_chuan.drop(columns=["thu_nhap_nghin_dong_thang"])
+    with pytest.raises(ThieuCotError):
+        tra_loi_cau_hoi(bang_thieu)
+
+
+def test_tong_hop_cot_toan_gia_tri_thieu(bang_mau_chuan: pd.DataFrame) -> None:
+    """Ca biên 3: Cột giá toàn NaN khiến không còn bản ghi hợp lệ phải phát DuLieuRongError."""
+    bang_nan = bang_mau_chuan.copy()
+    bang_nan["gia_dong"] = np.nan
+    with pytest.raises(DuLieuRongError):
+        tong_hop(bang_nan, ["vung_kinh_te"])
+
+
+def test_tra_loi_cau_hoi_cot_toan_gia_tri_thieu(bang_mau_chuan: pd.DataFrame) -> None:
+    """Ca biên 3: Cột thu nhập toàn NaN không tính được số năm thu nhập phải phát DuLieuRongError."""
+    bang_nan = bang_mau_chuan.copy()
+    bang_nan["thu_nhap_nghin_dong_thang"] = np.nan
+    with pytest.raises(DuLieuRongError):
+        tra_loi_cau_hoi(bang_nan)
+
+
+def test_tong_hop_danh_sach_nhom_rong(bang_mau_chuan: pd.DataFrame) -> None:
+    """Ca biên cấu hình: Truyền danh sách cột nhóm rỗng phải phát CauHinhError."""
+    with pytest.raises(CauHinhError):
+        tong_hop(bang_mau_chuan, [])
