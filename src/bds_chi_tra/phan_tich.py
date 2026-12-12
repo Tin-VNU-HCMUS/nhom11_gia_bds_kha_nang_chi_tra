@@ -164,6 +164,17 @@ def _tao_bang_vung_mac_dinh() -> BangTraVung:
         return BangTraVung(TEP_VUNG_MAU)
 
 
+def _tuong_quan_cap(x: pd.Series, y: pd.Series, phuong_phap: str) -> float:
+    cap = pd.DataFrame({"x": x, "y": y}).dropna()
+    if len(cap) < 2 or cap["x"].nunique() < 2 or cap["y"].nunique() < 2:
+        return float("nan")
+    if phuong_phap == "spearman":
+        he_so = cap["x"].rank().corr(cap["y"].rank(), method="pearson")
+    else:
+        he_so = cap["x"].corr(cap["y"], method=phuong_phap)
+    return round(float(he_so), 4)
+
+
 class PhanTichKhaNangChiTra:
     """Tính toán đơn giá, số năm thu nhập, mật độ tin rao và tương quan theo địa phương.
 
@@ -206,7 +217,10 @@ class PhanTichKhaNangChiTra:
         """
         ch = cau_hinh or CauHinh.tu_tep(TEP_CAU_HINH)
         khoi_pt = ch.noi_dung.get("phan_tich", {})
-        bang_vung = BangTraVung.tu_cau_hinh(ch)
+        try:
+            bang_vung = BangTraVung.tu_cau_hinh(ch)
+        except (NguonKhongDocDuocError, CauHinhError):
+            bang_vung = BangTraVung(TEP_VUNG_MAU, bi_danh=ch.nap.get("bi_danh_tinh", {}))
         return cls(
             bang_tra_vung=bang_vung,
             dien_tich_chuan=khoi_pt.get("dien_tich_tieu_chuan_m2", 60.0),
@@ -322,3 +336,238 @@ class PhanTichKhaNangChiTra:
             np.nan,
         )
         return kq.sort_values("so_nam_thu_nhap", ascending=False).reset_index(drop=True)
+
+    def _bo_sung_chi_so_nhom(
+        self,
+        bang: pd.DataFrame,
+        kq: pd.DataFrame,
+        ds_theo: list[str],
+    ) -> pd.DataFrame:
+        cot_tinh = "khoa_tinh" if "khoa_tinh" in bang.columns else (
+            "ten_tinh" if "ten_tinh" in bang.columns else None
+        )
+        cot_duy_nhat = [*ds_theo, cot_tinh] if cot_tinh and cot_tinh not in ds_theo else ds_theo
+        bang_tinh_nhom = bang.drop_duplicates(subset=cot_duy_nhat)
+
+        chi_so_phu: list[dict[str, Any]] = []
+        for khoa_nhom, nhom_df in bang_tinh_nhom.groupby(ds_theo, dropna=False):
+            bo_khoa = khoa_nhom if isinstance(khoa_nhom, tuple) else (khoa_nhom,)
+            ban_ghi: dict[str, Any] = dict(zip(ds_theo, bo_khoa))
+            tn = pd.to_numeric(nhom_df["thu_nhap_nghin_dong_thang"], errors="coerce")
+            ds = pd.to_numeric(nhom_df["dan_so_nghin_nguoi"], errors="coerce")
+            hop_le = tn.notna() & ds.notna() & (ds > 0)
+            if hop_le.any():
+                tong_ds = float(ds.loc[hop_le].sum())
+                tn_bq = float(np.average(tn.loc[hop_le], weights=ds.loc[hop_le]))
+            else:
+                tong_ds = float(ds.dropna().sum()) if ds.notna().any() else np.nan
+                tn_bq = float(tn.dropna().mean()) if tn.notna().any() else np.nan
+            ban_ghi["thu_nhap_bq_nghin_dong_thang"] = tn_bq
+            ban_ghi["tong_dan_so_nghin_nguoi"] = tong_ds
+            chi_so_phu.append(ban_ghi)
+
+        phu_df = pd.DataFrame(chi_so_phu)
+        kq = kq.merge(phu_df, on=ds_theo, how="left")
+        dan_so_nguoi = kq["tong_dan_so_nghin_nguoi"].to_numpy(dtype=float) * 1000.0
+        thu_nhap_trieu = kq["thu_nhap_bq_nghin_dong_thang"].to_numpy(dtype=float) / 1000.0
+        don_gia = kq["don_gia_trung_vi"].to_numpy(dtype=float)
+
+        kq["mat_do_tin_100k_dan"] = np.where(
+            dan_so_nguoi > 0,
+            (kq["so_tin"].to_numpy(dtype=float) / dan_so_nguoi) * self._mau_so_dan_so,
+            np.nan,
+        )
+        kq["so_nam_thu_nhap"] = np.where(
+            thu_nhap_trieu > 0,
+            (don_gia * self._dien_tich_chuan) / (thu_nhap_trieu * self._so_thang_nam),
+            np.nan,
+        )
+        return kq
+
+    def tong_hop_theo_nhom(self, df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
+        """Gom nhóm dữ liệu theo danh sách cột và tính các chỉ số thống kê mô tả.
+
+        Tham so:
+            df: Bảng dữ liệu đã làm sạch.
+            theo: Danh sách tên cột dùng để phân nhóm.
+
+        Tra ve:
+            Bảng mới, mỗi dòng là một nhóm, kèm đơn giá trung vị, phân vị và chỉ số chi trả.
+
+        Ngoai le:
+            CauHinhError: Danh sách cột nhóm ``theo`` rỗng.
+            DuLieuRongError: Bảng đầu vào rỗng hoặc không còn dữ liệu hợp lệ.
+            ThieuCotError: Một cột trong ``theo`` hoặc cột giá/diện tích không có trong ``df``.
+        """
+        ds_theo = list(theo)
+        if not ds_theo:
+            raise CauHinhError("Danh sách cột nhóm 'theo' không được rỗng")
+        if df.empty:
+            raise DuLieuRongError("Bảng dữ liệu truyền vào tong_hop đang rỗng")
+
+        bang = df.copy()
+        if "vung_kinh_te" in ds_theo and "vung_kinh_te" not in bang.columns:
+            bang = self._bang_tra_vung.gan_vung(bang)
+
+        thieu = [cot for cot in [*ds_theo, *COT_DON_GIA] if cot not in bang.columns]
+        if thieu:
+            raise ThieuCotError("df", list(dict.fromkeys(thieu)))
+
+        bang = self.tinh_don_gia(bang)
+        bang = bang.dropna(subset=ds_theo).copy()
+        if bang.empty:
+            raise DuLieuRongError("Không có dòng hợp lệ sau khi loại giá trị thiếu ở cột nhóm")
+
+        kq = bang.groupby(ds_theo, as_index=False).agg(
+            so_tin=("don_gia_trieu_m2", "count"),
+            don_gia_trung_vi=("don_gia_trieu_m2", "median"),
+            don_gia_trung_binh=("don_gia_trieu_m2", "mean"),
+            don_gia_q25=("don_gia_trieu_m2", lambda s: float(np.percentile(s, 25))),
+            don_gia_q75=("don_gia_trieu_m2", lambda s: float(np.percentile(s, 75))),
+            dien_tich_trung_vi=("dien_tich_m2", "median"),
+        )
+        if {"thu_nhap_nghin_dong_thang", "dan_so_nghin_nguoi"}.issubset(bang.columns):
+            kq = self._bo_sung_chi_so_nhom(bang, kq, ds_theo)
+        return kq.sort_values("don_gia_trung_vi", ascending=False).reset_index(drop=True)
+
+    def tinh_he_so_tuong_quan(self, df: pd.DataFrame) -> dict[str, float]:
+        """Tính hệ số tương quan mô tả Pearson và Spearman cấp tỉnh.
+
+        Tham so:
+            df: Bảng dữ liệu bất động sản đã ghép thu nhập và dân số.
+
+        Tra ve:
+            Từ điển gồm 4 hệ số tương quan giữa đơn giá với thu nhập và mật độ tin với dân số.
+
+        Ngoai le:
+            DuLieuRongError: Bảng đầu vào rỗng hoặc không có dữ liệu hợp lệ.
+            ThieuCotError: Thiếu cột bắt buộc để tổng hợp cấp tỉnh.
+        """
+        bang_tinh = self.tong_hop_theo_tinh(df)
+        du_tin = bang_tinh[bang_tinh["so_tin"] >= self._so_tin_toi_thieu_tinh]
+        mau = du_tin if len(du_tin) >= 3 else bang_tinh
+        cot_dan_so = (
+            "mat_do_nguoi_km2" if "mat_do_nguoi_km2" in mau.columns else "dan_so_nghin_nguoi"
+        )
+        return {
+            "pearson_don_gia_thu_nhap": _tuong_quan_cap(
+                mau["don_gia_trung_vi"], mau["thu_nhap_nghin_dong_thang"], "pearson"
+            ),
+            "spearman_don_gia_thu_nhap": _tuong_quan_cap(
+                mau["don_gia_trung_vi"], mau["thu_nhap_nghin_dong_thang"], "spearman"
+            ),
+            "pearson_mat_do_tin_dan_so": _tuong_quan_cap(
+                mau["mat_do_tin_100k_dan"], mau[cot_dan_so], "pearson"
+            ),
+            "spearman_mat_do_tin_dan_so": _tuong_quan_cap(
+                mau["mat_do_tin_100k_dan"], mau[cot_dan_so], "spearman"
+            ),
+        }
+
+    def tra_loi_ket_qua(self, df: pd.DataFrame) -> dict[str, object]:
+        """Tổng hợp các chỉ số cốt lõi trả lời câu hỏi phân tích của đề tài.
+
+        Tham so:
+            df: Bảng dữ liệu bất động sản đã làm sạch.
+
+        Tra ve:
+            Từ điển chứa các kết quả định lượng chính (vùng cao/thấp, tỷ số, tương quan).
+
+        Ngoai le:
+            DuLieuRongError: Bảng đầu vào rỗng hoặc không có bản ghi hợp lệ.
+            ThieuCotError: Thiếu cột định danh tỉnh, giá, diện tích, thu nhập hoặc dân số.
+        """
+        bang_vung = self.tong_hop_theo_nhom(df, ["vung_kinh_te"])
+        bang_tinh = self.tong_hop_theo_tinh(df)
+        tuong_quan = self.tinh_he_so_tuong_quan(df)
+
+        vung_gia_cao = bang_vung.sort_values("don_gia_trung_vi", ascending=False).iloc[0]
+        vung_gia_thap = bang_vung.sort_values("don_gia_trung_vi", ascending=True).iloc[0]
+        gia_cao = float(vung_gia_cao["don_gia_trung_vi"])
+        gia_thap = float(vung_gia_thap["don_gia_trung_vi"])
+        ty_so_gia = round(gia_cao / gia_thap, 2) if gia_thap > 0 else float("nan")
+
+        vung_chi_tra = bang_vung.dropna(subset=["so_nam_thu_nhap"])
+        if vung_chi_tra.empty:
+            raise DuLieuRongError("Không tính được số năm thu nhập hợp lệ cho các vùng")
+        vung_kho = vung_chi_tra.sort_values("so_nam_thu_nhap", ascending=False).iloc[0]
+        vung_de = vung_chi_tra.sort_values("so_nam_thu_nhap", ascending=True).iloc[0]
+        nam_cao = float(vung_kho["so_nam_thu_nhap"])
+        nam_thap = float(vung_de["so_nam_thu_nhap"])
+        ty_so_nam = round(nam_cao / nam_thap, 2) if nam_thap > 0 else float("nan")
+
+        vung_md = bang_vung.dropna(subset=["mat_do_tin_100k_dan"])
+        vung_md_cao = vung_md.sort_values("mat_do_tin_100k_dan", ascending=False).iloc[0]
+        vung_md_thap = vung_md.sort_values("mat_do_tin_100k_dan", ascending=True).iloc[0]
+        md_cao = float(vung_md_cao["mat_do_tin_100k_dan"])
+        md_thap = float(vung_md_thap["mat_do_tin_100k_dan"])
+        ty_so_md = round(md_cao / md_thap, 2) if md_thap > 0 else float("nan")
+
+        tinh_cao = bang_tinh.sort_values("don_gia_trung_vi", ascending=False).iloc[0]
+        ten_tinh_cao = str(tinh_cao["ten_tinh"]) if "ten_tinh" in bang_tinh.columns else str(
+            tinh_cao["khoa_tinh"]
+        )
+
+        return {
+            "vung_don_gia_cao_nhat": str(vung_gia_cao["vung_kinh_te"]),
+            "don_gia_trung_vi_cao_nhat_trieu_m2": round(gia_cao, 2),
+            "vung_don_gia_thap_nhat": str(vung_gia_thap["vung_kinh_te"]),
+            "don_gia_trung_vi_thap_nhat_trieu_m2": round(gia_thap, 2),
+            "ty_so_don_gia_cao_tren_thap": ty_so_gia,
+            "vung_so_nam_thu_nhap_cao_nhat": str(vung_kho["vung_kinh_te"]),
+            "so_nam_thu_nhap_cao_nhat": round(nam_cao, 2),
+            "vung_so_nam_thu_nhap_thap_nhat": str(vung_de["vung_kinh_te"]),
+            "so_nam_thu_nhap_thap_nhat": round(nam_thap, 2),
+            "ty_so_so_nam_thu_nhap_cao_tren_thap": ty_so_nam,
+            "vung_mat_do_tin_cao_nhat": str(vung_md_cao["vung_kinh_te"]),
+            "mat_do_tin_cao_nhat_100k_dan": round(md_cao, 2),
+            "vung_mat_do_tin_thap_nhat": str(vung_md_thap["vung_kinh_te"]),
+            "mat_do_tin_thap_nhat_100k_dan": round(md_thap, 2),
+            "ty_so_mat_do_tin_cao_tren_thap": ty_so_md,
+            "tinh_don_gia_cao_nhat": ten_tinh_cao,
+            "don_gia_trung_vi_tinh_cao_nhat_trieu_m2": round(
+                float(tinh_cao["don_gia_trung_vi"]), 2
+            ),
+            **tuong_quan,
+        }
+
+
+def _tao_bo_phan_tich_mac_dinh() -> PhanTichKhaNangChiTra:
+    try:
+        return PhanTichKhaNangChiTra.tu_cau_hinh()
+    except (NguonKhongDocDuocError, CauHinhError):
+        return PhanTichKhaNangChiTra()
+
+
+def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
+    """Tổng hợp số liệu theo các cột được chỉ định.
+
+    Tham so:
+        df: Bảng dữ liệu đã làm sạch.
+        theo: Danh sách tên cột dùng để nhóm.
+
+    Tra ve:
+        Bảng mới, mỗi dòng là một nhóm, kèm các cột thống kê mô tả.
+
+    Ngoai le:
+        ThieuCotError: Khi một tên cột trong ``theo`` không có trong df.
+    """
+    bo_phan_tich = _tao_bo_phan_tich_mac_dinh()
+    return bo_phan_tich.tong_hop_theo_nhom(df, theo)
+
+
+def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
+    """Tính các chỉ số cốt lõi trả lời câu hỏi phân tích khả năng chi trả.
+
+    Tham so:
+        df: Bảng dữ liệu đã làm sạch.
+
+    Tra ve:
+        Từ điển chứa các chỉ số chênh lệch giữa các vùng và hệ số tương quan.
+
+    Ngoai le:
+        DuLieuRongError: Khi bảng dữ liệu đầu vào rỗng.
+        ThieuCotError: Khi bảng dữ liệu thiếu cột bắt buộc để tính chỉ số.
+    """
+    bo_phan_tich = _tao_bo_phan_tich_mac_dinh()
+    return bo_phan_tich.tra_loi_ket_qua(df)
