@@ -214,9 +214,7 @@ class BoLamSach:
         if not isinstance(trung_lap, dict):
             raise CauHinhError("'lam_sach.trung_lap' phải là một bảng cấu hình")
         if not isinstance(kieu_du_lieu, dict) or not kieu_du_lieu:
-            raise CauHinhError(
-                "'lam_sach.kieu_du_lieu' phải là bảng cấu hình không rỗng"
-            )
+            raise CauHinhError("'lam_sach.kieu_du_lieu' phải là bảng cấu hình không rỗng")
         if not isinstance(danh_muc, dict):
             raise CauHinhError("'lam_sach.danh_muc' phải là một bảng cấu hình")
         if not isinstance(nguong, dict):
