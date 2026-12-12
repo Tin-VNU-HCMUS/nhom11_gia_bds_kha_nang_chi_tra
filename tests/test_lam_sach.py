@@ -1,6 +1,7 @@
 """Kiểm thử khâu làm sạch và thống kê chất lượng dữ liệu."""
 
 import importlib
+import logging
 from pathlib import Path
 
 import pandas as pd
@@ -142,3 +143,42 @@ def test_thong_ke_lam_sach_lop_co_eq_repr_va_tong():
     assert thong_ke_1.tong == 14
     assert "ThongKeLamSach" in repr(thong_ke_1)
     assert thong_ke_1 != object()
+
+
+def test_lam_sach_khong_thay_doi_bang_dau_vao(bang_mau):
+    ban_sao = bang_mau.copy(deep=True)
+    lam_sach(bang_mau)
+    pd.testing.assert_frame_equal(bang_mau, ban_sao)
+
+
+def test_lam_sach_lap_lai_cho_ket_qua_tuong_duong(bang_mau):
+    ket_qua_1 = lam_sach(bang_mau)
+    ket_qua_2 = lam_sach(bang_mau)
+    pd.testing.assert_frame_equal(ket_qua_1, ket_qua_2)
+
+
+def test_thong_ke_lam_sach_doi_chieu_so_tinh_tay(bang_mau):
+    sau = lam_sach(bang_mau)
+    ket_qua = thong_ke_lam_sach(bang_mau, sau)
+    assert ket_qua == {
+        "gia_tri_thieu": 3,
+        "ban_ghi_trung": 1,
+        "kieu_sai": 16,
+        "danh_muc_chuan_hoa": 2,
+    }
+
+
+def test_lam_sach_neu_thoi_diem_trung_giu_dong_xuat_hien_sau(bang_mau):
+    bang_mau.loc[1, "thoi_diem_dang"] = bang_mau.loc[0, "thoi_diem_dang"]
+    bang_mau.loc[1, "gia_dong"] = 5_500_000_000
+    ket_qua = lam_sach(bang_mau)
+    gia_tin_1 = ket_qua.loc[ket_qua["ma_tin"] == 1, "gia_dong"].iloc[0]
+    assert gia_tin_1 == 5_500_000_000
+
+
+def test_lam_sach_ghi_nhat_ky_ly_do_loai(caplog, bang_mau):
+    caplog.set_level(logging.INFO, logger="bds_chi_tra.lam_sach")
+    lam_sach(bang_mau)
+    assert "dòng trùng ma_tin" in caplog.text
+    assert "vượt phân vị diện tích" in caplog.text
+    assert "đơn giá ngoài khoảng" in caplog.text
