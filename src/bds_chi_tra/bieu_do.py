@@ -360,3 +360,146 @@ class NguoiVeBieuDo:
         plt.close(fig)
         nhat_ky.info("Đã lưu biểu đồ tương quan đơn giá - thu nhập: %s", duong_dan_ra)
         return duong_dan_ra
+
+    def ve_tuong_quan_mat_do_tin_dan_so(
+        self, df: pd.DataFrame, thu_muc_ra: str | Path
+    ) -> Path:
+        """Vẽ biểu đồ tán xạ mật độ tin rao và mật độ dân số cấp tỉnh (thang log10 ghi rõ).
+
+        Tham so:
+            df: Bảng dữ liệu bất động sản đã làm sạch.
+            thu_muc_ra: Thư mục lưu tệp ảnh ``.png`` đầu ra.
+
+        Tra ve:
+            Đường dẫn ``Path`` tới tệp biểu đồ tán xạ thang log đã lưu.
+
+        Ngoai le:
+            DuLieuRongError: Bảng rỗng hoặc không có giá trị dương để vẽ thang log.
+            ThieuCotError: Thiếu cột mật độ dân số hoặc các cột cấp tỉnh bắt buộc.
+        """
+        bang_tinh = self._bo_phan_tich.tong_hop_theo_tinh(df)
+        if "mat_do_nguoi_km2" not in bang_tinh.columns:
+            raise ThieuCotError("df", ["mat_do_nguoi_km2"])
+
+        hop_le = bang_tinh.dropna(subset=["mat_do_nguoi_km2", "mat_do_tin_100k_dan"]).copy()
+        hop_le = hop_le[
+            (hop_le["mat_do_nguoi_km2"] > 0) & (hop_le["mat_do_tin_100k_dan"] > 0)
+        ]
+        if hop_le.empty:
+            raise DuLieuRongError(
+                "Không có dữ liệu dương hợp lệ để vẽ biểu đồ thang log mật độ"
+            )
+
+        tq = self._bo_phan_tich.tinh_he_so_tuong_quan(df)
+        r_p = float(tq["pearson_mat_do_tin_dan_so"])
+        r_s = float(tq["spearman_mat_do_tin_dan_so"])
+
+        _cau_hinh_phong_chu()
+        fig, ax = plt.subplots(figsize=self._kich_thuoc_inch)
+        for vung, nhom in hop_le.groupby("vung_kinh_te", sort=False):
+            ten_vung = str(vung)
+            ax.scatter(
+                nhom["mat_do_nguoi_km2"].to_numpy(dtype=float),
+                nhom["mat_do_tin_100k_dan"].to_numpy(dtype=float),
+                label=ten_vung,
+                color=BANG_MAU_VUNG.get(ten_vung, MAU_MAC_DINH),
+                s=65,
+                alpha=0.88,
+                edgecolors="#1C2833",
+                linewidths=0.6,
+            )
+
+        top_tinh = hop_le.nlargest(3, "mat_do_tin_100k_dan")
+        for _, dong in top_tinh.iterrows():
+            ax.annotate(
+                str(dong["ten_tinh"]),
+                (float(dong["mat_do_nguoi_km2"]), float(dong["mat_do_tin_100k_dan"])),
+                textcoords="offset points",
+                xytext=(6, 4),
+                fontsize=8.5,
+                color="#2C3E50",
+            )
+
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.margins(x=0.12, y=0.15)
+        _lam_sach_truc(ax)
+        ax.grid(True, which="minor", linestyle=":", alpha=0.25, color="#BDC3C7")
+        ax.set_xlabel(
+            "Mật độ dân số cấp tỉnh (người/km² — thang log₁₀)", fontsize=10.5, labelpad=8
+        )
+        ax.set_ylabel(
+            "Mật độ tin rao bán (tin / 100.000 dân — thang log₁₀)", fontsize=10.5
+        )
+        ax.set_title(
+            "Tương quan mật độ tin rao và mật độ dân số cấp tỉnh (thang log₁₀)\n"
+            f"(Pearson r = {r_p:.2f}, Spearman ρ = {r_s:.2f})",
+            fontsize=11.5,
+            fontweight="bold",
+            pad=12,
+        )
+        ax.legend(
+            title="Vùng kinh tế",
+            bbox_to_anchor=(1.02, 1.0),
+            loc="upper left",
+            borderaxespad=0.0,
+            fontsize=8.5,
+            title_fontsize=9,
+        )
+
+        duong_dan_ra = self._chuan_bi_duong_dan(thu_muc_ra, "tuong_quan_mat_do")
+        fig.savefig(duong_dan_ra, dpi=self._dpi, bbox_inches="tight")
+        plt.close(fig)
+        nhat_ky.info("Đã lưu biểu đồ tương quan mật độ tin - dân số: %s", duong_dan_ra)
+        return duong_dan_ra
+
+    def ve_tat_ca(self, df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
+        """Dựng và lưu toàn bộ 4 biểu đồ phân tích dưới dạng PNG vào thư mục đầu ra.
+
+        Tham so:
+            df: Bảng dữ liệu bất động sản đã làm sạch.
+            thu_muc_ra: Thư mục lưu các tệp ảnh ``.png``.
+
+        Tra ve:
+            Danh sách đường dẫn ``Path`` tới 4 tệp biểu đồ đã xuất.
+
+        Ngoai le:
+            DuLieuRongError: Bảng đầu vào rỗng hoặc thiếu dữ liệu hợp lệ.
+            ThieuCotError: Bảng đầu vào thiếu cột bắt buộc.
+        """
+        if df.empty:
+            raise DuLieuRongError("Bảng dữ liệu truyền vào ve_bieu_do đang rỗng")
+        danh_sach_hinh = [
+            self.ve_so_nam_thu_nhap_theo_vung(df, thu_muc_ra),
+            self.ve_phan_bo_don_gia_theo_vung(df, thu_muc_ra),
+            self.ve_tuong_quan_don_gia_thu_nhap(df, thu_muc_ra),
+            self.ve_tuong_quan_mat_do_tin_dan_so(df, thu_muc_ra),
+        ]
+        nhat_ky.info(
+            "Đã xuất %d biểu đồ (>= %d dpi) vào %s",
+            len(danh_sach_hinh),
+            self._dpi,
+            Path(thu_muc_ra),
+        )
+        return danh_sach_hinh
+
+
+def ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
+    """Vẽ và lưu toàn bộ biểu đồ phân tích dưới dạng PNG từ 150 dpi.
+
+    Tham so:
+        df: Bảng dữ liệu đã làm sạch.
+        thu_muc_ra: Thư mục lưu các tệp ảnh PNG.
+
+    Tra ve:
+        Danh sách đường dẫn các tệp PNG đã xuất.
+
+    Ngoai le:
+        DuLieuRongError: Bảng đầu vào rỗng hoặc thiếu dữ liệu tính toán.
+        ThieuCotError: Bảng đầu vào thiếu cột bắt buộc.
+    """
+    try:
+        nguoi_ve = NguoiVeBieuDo.tu_cau_hinh()
+    except (NguonKhongDocDuocError, CauHinhError):
+        nguoi_ve = NguoiVeBieuDo()
+    return nguoi_ve.ve_tat_ca(df, thu_muc_ra)
