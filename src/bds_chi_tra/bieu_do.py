@@ -8,6 +8,7 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 
 from .cau_hinh import CauHinh
@@ -196,6 +197,7 @@ class NguoiVeBieuDo:
 
         dien_tich = int(self._bo_phan_tich.dien_tich_chuan)
         ax.set_xlabel("Số năm thu nhập tích lũy (năm)", fontsize=10.5, labelpad=8)
+        ax.set_ylabel("Vùng kinh tế", fontsize=10.5)
         ax.set_title(
             f"Số năm thu nhập cần để mua BĐS tiêu chuẩn {dien_tich} m² theo vùng kinh tế",
             fontsize=12,
@@ -207,4 +209,154 @@ class NguoiVeBieuDo:
         fig.savefig(duong_dan_ra, dpi=self._dpi, bbox_inches="tight")
         plt.close(fig)
         nhat_ky.info("Đã lưu biểu đồ số năm thu nhập: %s", duong_dan_ra)
+        return duong_dan_ra
+
+    def ve_phan_bo_don_gia_theo_vung(
+        self, df: pd.DataFrame, thu_muc_ra: str | Path
+    ) -> Path:
+        """Vẽ biểu đồ hộp phân bố đơn giá bất động sản (triệu đồng/m²) theo vùng kinh tế.
+
+        Tham so:
+            df: Bảng dữ liệu bất động sản đã làm sạch.
+            thu_muc_ra: Thư mục lưu tệp ảnh ``.png`` đầu ra.
+
+        Tra ve:
+            Đường dẫn ``Path`` tới tệp biểu đồ hộp đã lưu.
+
+        Ngoai le:
+            DuLieuRongError: Bảng rỗng hoặc không có đơn giá hợp lệ theo vùng.
+            ThieuCotError: Thiếu cột giá, diện tích hoặc thông tin tỉnh.
+        """
+        bang = self._bo_phan_tich.tinh_don_gia(df)
+        if "vung_kinh_te" not in bang.columns:
+            bang_vung_tra = getattr(
+                self._bo_phan_tich,
+                "bang_tra_vung",
+                self._bo_phan_tich._bang_tra_vung,
+            )
+            bang = bang_vung_tra.gan_vung(bang)
+
+        hop_le = bang.dropna(subset=["don_gia_trieu_m2", "vung_kinh_te"]).copy()
+        if hop_le.empty:
+            raise DuLieuRongError("Không có dữ liệu đơn giá theo vùng hợp lệ để vẽ biểu đồ hộp")
+
+        thu_tu = (
+            hop_le.groupby("vung_kinh_te")["don_gia_trieu_m2"]
+            .median()
+            .sort_values(ascending=True)
+            .index.tolist()
+        )
+        nhom_gia = [
+            hop_le.loc[hop_le["vung_kinh_te"] == v, "don_gia_trieu_m2"].to_numpy(dtype=float)
+            for v in thu_tu
+        ]
+
+        _cau_hinh_phong_chu()
+        fig, ax = plt.subplots(figsize=self._kich_thuoc_inch)
+        hop = ax.boxplot(
+            nhom_gia,
+            vert=False,
+            tick_labels=thu_tu,
+            patch_artist=True,
+            showfliers=False,
+            widths=0.52,
+            medianprops={"color": "#111111", "linewidth": 2.0},
+            boxprops={"edgecolor": "#2C3E50", "linewidth": 1.1},
+            whiskerprops={"color": "#566573", "linewidth": 1.1},
+            capprops={"color": "#566573", "linewidth": 1.1},
+        )
+        for manh_hop, vung in zip(hop["boxes"], thu_tu):
+            manh_hop.set_facecolor(BANG_MAU_VUNG.get(vung, MAU_MAC_DINH))
+            manh_hop.set_alpha(0.82)
+
+        _lam_sach_truc(ax)
+        ax.plot([], [], color="#111111", linewidth=2.0, label="Trung vị (Q2)")
+        ax.fill(
+            [], [], color="#5D6D7E", alpha=0.82, label="Khoảng tứ phân vị (Q1–Q3, ẩn ngoại lai)"
+        )
+        ax.set_xlabel("Đơn giá rao bán (triệu đồng/m²)", fontsize=10.5, labelpad=8)
+        ax.set_ylabel("Vùng kinh tế", fontsize=10.5)
+        ax.set_title(
+            "Phân bố đơn giá bất động sản theo vùng kinh tế",
+            fontsize=12,
+            fontweight="bold",
+            pad=12,
+        )
+        ax.legend(loc="lower right", fontsize=9, frameon=True)
+
+        duong_dan_ra = self._chuan_bi_duong_dan(thu_muc_ra, "don_gia_vung")
+        fig.savefig(duong_dan_ra, dpi=self._dpi, bbox_inches="tight")
+        plt.close(fig)
+        nhat_ky.info("Đã lưu biểu đồ phân bố đơn giá theo vùng: %s", duong_dan_ra)
+        return duong_dan_ra
+
+    def ve_tuong_quan_don_gia_thu_nhap(
+        self, df: pd.DataFrame, thu_muc_ra: str | Path
+    ) -> Path:
+        """Vẽ biểu đồ tán xạ đơn giá trung vị và thu nhập bình quân đầu người cấp tỉnh.
+
+        Tham so:
+            df: Bảng dữ liệu bất động sản đã làm sạch.
+            thu_muc_ra: Thư mục lưu tệp ảnh ``.png`` đầu ra.
+
+        Tra ve:
+            Đường dẫn ``Path`` tới tệp biểu đồ tán xạ đã lưu.
+
+        Ngoai le:
+            DuLieuRongError: Bảng rỗng hoặc không có dữ liệu cấp tỉnh hợp lệ.
+            ThieuCotError: Thiếu cột giá, diện tích, tỉnh, thu nhập hoặc dân số.
+        """
+        bang_tinh = self._bo_phan_tich.tong_hop_theo_tinh(df)
+        hop_le = bang_tinh.dropna(subset=["thu_nhap_nghin_dong_thang", "don_gia_trung_vi"]).copy()
+        if hop_le.empty:
+            raise DuLieuRongError(
+                "Không có dữ liệu cấp tỉnh hợp lệ để vẽ biểu đồ tương quan thu nhập"
+            )
+
+        tq = self._bo_phan_tich.tinh_he_so_tuong_quan(df)
+        r_p = float(tq["pearson_don_gia_thu_nhap"])
+        r_s = float(tq["spearman_don_gia_thu_nhap"])
+
+        _cau_hinh_phong_chu()
+        fig, ax = plt.subplots(figsize=self._kich_thuoc_inch)
+        for vung, nhom in hop_le.groupby("vung_kinh_te", sort=False):
+            ten_vung = str(vung)
+            ax.scatter(
+                nhom["thu_nhap_nghin_dong_thang"].to_numpy(dtype=float),
+                nhom["don_gia_trung_vi"].to_numpy(dtype=float),
+                label=ten_vung,
+                color=BANG_MAU_VUNG.get(ten_vung, MAU_MAC_DINH),
+                s=65,
+                alpha=0.88,
+                edgecolors="#1C2833",
+                linewidths=0.6,
+            )
+
+        top_tinh = hop_le.nlargest(3, "don_gia_trung_vi")
+        for _, dong in top_tinh.iterrows():
+            ax.annotate(
+                str(dong["ten_tinh"]),
+                (float(dong["thu_nhap_nghin_dong_thang"]), float(dong["don_gia_trung_vi"])),
+                textcoords="offset points",
+                xytext=(6, 4),
+                fontsize=8.5,
+                color="#2C3E50",
+            )
+
+        _lam_sach_truc(ax)
+        ax.set_xlabel("Thu nhập bình quân đầu người (nghìn đồng/tháng)", fontsize=10.5, labelpad=8)
+        ax.set_ylabel("Đơn giá trung vị (triệu đồng/m²)", fontsize=10.5)
+        ax.set_title(
+            "Tương quan đơn giá trung vị và thu nhập bình quân cấp tỉnh\n"
+            f"(Pearson r = {r_p:.2f}, Spearman ρ = {r_s:.2f})",
+            fontsize=11.5,
+            fontweight="bold",
+            pad=12,
+        )
+        ax.legend(title="Vùng kinh tế", loc="upper left", fontsize=8.5, title_fontsize=9)
+
+        duong_dan_ra = self._chuan_bi_duong_dan(thu_muc_ra, "tuong_quan_thu_nhap")
+        fig.savefig(duong_dan_ra, dpi=self._dpi, bbox_inches="tight")
+        plt.close(fig)
+        nhat_ky.info("Đã lưu biểu đồ tương quan đơn giá - thu nhập: %s", duong_dan_ra)
         return duong_dan_ra
