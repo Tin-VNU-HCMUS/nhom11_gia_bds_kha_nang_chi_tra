@@ -30,7 +30,7 @@ Mục tiêu của đồ án nhóm em là xây dựng **một quy trình phân t�
 |---|---|---|
 | Q1 | Số năm thu nhập cần để mua bất động sản 60 m² ở từng vùng kinh tế | Biểu đồ cột ngang |
 | Q2 | Đơn giá trung vị (triệu đồng/m²) chênh nhau bao nhiêu lần giữa vùng cao nhất và thấp nhất | Biểu đồ hộp theo vùng, bảng tỷ số |
-| Q3 | Mật độ tin rao (số tin trên 100.000 dân) chênh bao nhiêu lần giữa các vùng | Biểu đồ cột, bảng tỷ số |
+| Q3 | Mật độ tin rao (số tin trên 100.000 dân) chênh bao nhiêu lần giữa các vùng | Bảng tổng hợp theo vùng (`b2_tong_hop_theo_vung.csv`), bảng tỷ số trong `tom_tat.json` |
 | Q4 | Đơn giá trung vị tương quan thế nào với thu nhập bình quân đầu người cấp tỉnh | Biểu đồ tán xạ, hệ số Pearson và Spearman |
 | Q5 | Mật độ tin rao tương quan thế nào với mật độ dân số cấp tỉnh | Biểu đồ tán xạ (thang log ghi rõ), hệ số Pearson và Spearman |
 
@@ -277,15 +277,15 @@ Gói `bds_chi_tra` xuất sáu hàm; mỗi hàm tạo đối tượng của lớ
 
 ## Ket qua chinh
 
-> Các con số dưới đây phải trùng với `ket_qua/tom_tat.json`, báo cáo và trình chiếu. Sẽ được điền sau khi khâu phân tích hoàn tất.
+| Khoá trong ket_qua | Ý nghĩa | Giá trị |
+| :--- | :--- | :--- |
+| `vung_so_nam_thu_nhap_cao_nhat`, `so_nam_thu_nhap_cao_nhat`, `vung_so_nam_thu_nhap_thap_nhat`, `so_nam_thu_nhap_thap_nhat`, `ty_so_so_nam_thu_nhap_cao_tren_thap` | Số năm thu nhập tích lũy để mua BĐS tiêu chuẩn 60 m²: cao nhất tại **Đồng bằng sông Hồng** (`59,12 năm`), thấp nhất tại **Tây Nguyên** (`9,42 năm`), chênh lệch **6,28 lần** | `59.12` năm / `9.42` năm (`6.28` lần) |
+| `vung_don_gia_cao_nhat`, `don_gia_trung_vi_cao_nhat_trieu_m2`, `vung_don_gia_thap_nhat`, `don_gia_trung_vi_thap_nhat_trieu_m2`, `ty_so_don_gia_cao_tren_thap` | Đơn giá trung vị theo vùng: cao nhất tại **Đồng bằng sông Hồng** (`86,76 triệu đồng/m²`), thấp nhất tại **Tây Nguyên** (`8,98 triệu đồng/m²`), chênh lệch **9,67 lần** (tỉnh cao nhất là **Hưng Yên** với `93,27 triệu đồng/m²`) | `86.76` / `8.98` triệu đ/m² (`9.67` lần) |
+| `vung_mat_do_tin_cao_nhat`, `mat_do_tin_cao_nhat_100k_dan`, `vung_mat_do_tin_thap_nhat`, `mat_do_tin_thap_nhat_100k_dan`, `ty_so_mat_do_tin_cao_tren_thap` | Mật độ tin rao trên 100.000 dân: cao nhất tại **Đông Nam Bộ** (`108,53 tin`), thấp nhất tại **Trung du và miền núi phía Bắc** (`0,60 tin`), chênh lệch **181,39 lần** | `108.53` / `0.60` tin (`181.39` lần) |
+| `pearson_don_gia_thu_nhap`, `spearman_don_gia_thu_nhap` | Tương quan mô tả giữa đơn giá trung vị và thu nhập bình quân đầu người cấp tỉnh (đồng biến mức khá) | Pearson $r = 0.6442$, Spearman $\rho = 0.5935$ |
+| `pearson_mat_do_tin_dan_so`, `spearman_mat_do_tin_dan_so` | Tương quan mô tả giữa mật độ tin rao và mật độ dân số cấp tỉnh (tuyến tính trung bình do tập trung ở vài đô thị lớn, xếp hạng yếu) | Pearson $r = 0.5189$, Spearman $\rho = 0.0877$ |
 
-| Khoá trong `ket_qua` | Ý nghĩa | Giá trị |
-|---|---|---|
-| _(điền sau)_ | Số năm thu nhập để mua bất động sản 60 m² theo từng vùng kinh tế | _(điền sau)_ |
-| _(điền sau)_ | Đơn giá trung vị (triệu đồng/m²) của vùng cao nhất và thấp nhất, tỷ số giữa hai vùng | _(điền sau)_ |
-| _(điền sau)_ | Mật độ tin rao (số tin trên 100.000 dân) của vùng cao nhất và thấp nhất, tỷ số giữa hai vùng | _(điền sau)_ |
-| _(điền sau)_ | Hệ số tương quan giữa đơn giá trung vị và thu nhập bình quân đầu người cấp tỉnh | _(điền sau)_ |
-| _(điền sau)_ | Hệ số tương quan giữa mật độ tin rao và mật độ dân số cấp tỉnh | _(điền sau)_ |
+Biểu đồ nằm trong `ket_qua/hinh/` (`h1` đến `h4`) và bảng tổng hợp chi tiết nằm trong `ket_qua/bang/` (`b1_tong_hop_theo_tinh.csv`, `b2_tong_hop_theo_vung.csv`).
 
 Biểu đồ nằm trong `ket_qua/hinh/` và bảng kết quả trong `ket_qua/bang/`.
 
