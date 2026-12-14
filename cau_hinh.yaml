@@ -56,6 +56,7 @@ chay:
   # Mỗi dòng sinh một bảng CSV bằng tong_hop(df, theo).
   bang:
     b1_tong_hop_theo_tinh: [ten_tinh]
+    b2_tong_hop_theo_vung: [vung_kinh_te]
 
 lam_sach:
   cot_bat_buoc:
@@ -104,3 +105,13 @@ phan_tich:
   so_thang_nam: 12
   mau_so_dan_so: 100000
   so_tin_toi_thieu_tinh: 5
+
+bieu_do:
+  dpi: 150
+  chieu_rong_inch: 10
+  chieu_cao_inch: 6
+  ten_tep:
+    so_nam_thu_nhap: h1_so_nam_thu_nhap_theo_vung.png
+    don_gia_vung: h2_phan_bo_don_gia_theo_vung.png
+    tuong_quan_thu_nhap: h3_tuong_quan_don_gia_thu_nhap.png
+    tuong_quan_mat_do: h4_tuong_quan_mat_do_tin_dan_so.png
