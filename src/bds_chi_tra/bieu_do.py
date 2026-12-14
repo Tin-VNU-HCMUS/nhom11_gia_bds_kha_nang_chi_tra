@@ -255,7 +255,7 @@ class NguoiVeBieuDo:
         fig, ax = plt.subplots(figsize=self._kich_thuoc_inch)
         hop = ax.boxplot(
             nhom_gia,
-            vert=False,
+            orientation="horizontal",
             tick_labels=thu_tu,
             patch_artist=True,
             showfliers=False,
