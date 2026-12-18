@@ -1,4 +1,9 @@
+<div align="center">
+
 # Phân tích chênh lệch đơn giá bất động sản và khả năng chi trả theo thu nhập tại các tỉnh/thành phố Việt Nam
+
+</div>
+
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat&logo=python&logoColor=white" alt="Python">
@@ -86,11 +91,16 @@ pip install -r requirements.txt
 
 Trên Linux hoặc macOS, kích hoạt môi trường bằng `source .venv/bin/activate`.
 
-### 2. Đặt dữ liệu vào đúng thư mục
+### 2. Dữ liệu đầu vào
 
-1. Đặt **ba tệp nguồn** vào `data/raw/`: `nha_tot_bds_63_tinh.json`, `thu_nhap_binh_quan.xlsx`, `dan_so_mat_do.xlsx` (nơi tải: xem mục *Nguon du lieu*).
-2. Đặt bảng tra `vung_kinh_te.csv` vào `data/external/`.
-3. Không mở và lưu lại các tệp này bằng Excel, vì `data/raw/` là thư mục chỉ đọc.
+Dữ liệu đầu vào đã được lưu sẵn trong kho GitHub.
+
+| Thư mục | Tệp | Nội dung |
+|---|---|---|
+| `data/raw/` | `nha_tot_bds_63_tinh.json` | Tin rao bán nhà ở, căn hộ và đất trên Nhà Tốt, gồm giá bán, diện tích, địa điểm và thời điểm đăng tin. |
+| `data/raw/` | `thu_nhap_binh_quan.xlsx` | Thu nhập bình quân đầu người mỗi tháng theo tỉnh, thành phố (nghìn đồng/người/tháng). |
+| `data/raw/` | `dan_so_mat_do.xlsx` | Diện tích (km²), dân số trung bình (nghìn người) và mật độ dân số (người/km²) theo tỉnh, thành phố. |
+| `data/external/` | `vung_kinh_te.csv` | Bảng phân loại 63 tỉnh, thành phố theo 6 vùng kinh tế. |
 
 ### 3. Chạy chương trình
 
