@@ -1,3 +1,5 @@
+"""Gói phân tích khả năng chi trả bất động sản tại Việt Nam."""
+
 from .nap import nap_du_lieu
 from .lam_sach import lam_sach, thong_ke_lam_sach
 from .phan_tich import tong_hop, tra_loi_cau_hoi
