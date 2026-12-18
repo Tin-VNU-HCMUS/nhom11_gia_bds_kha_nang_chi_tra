@@ -1,4 +1,14 @@
-data/
+# Dữ liệu sinh ra khi chạy chương trình
+data/interim/
+data/processed/
+
+# Môi trường ảo
 .venv/
+vnev/
+
+# Python cache
 __pycache__/
+.pytest_cache/
+
+# Kết quả chạy
 ket_qua/
