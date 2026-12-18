@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Matplotlib-Visualization-11557C?style=flat" alt="Matplotlib">
   <img src="https://img.shields.io/badge/pytest-Testing-0A9EDC?style=flat&logo=pytest&logoColor=white" alt="pytest">
   <img src="https://img.shields.io/badge/Dataset-Nh%C3%A0%20T%E1%BB%91t%20%2B%20Th%E1%BB%91ng%20k%C3%AA%20t%E1%BB%89nh-0056D2?style=flat" alt="Dataset">
-  <img src="https://img.shields.io/badge/status-Phase%201%20(Setup%20%26%20N%E1%BA%A1p%20d%E1%BB%AF%20li%E1%BB%87u)-yellow" alt="Status">
+  <img src="https://img.shields.io/badge/status-Completed%20(Phase%204)-brightgreen" alt="Status">
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@ Mục tiêu của đồ án nhóm em là xây dựng **một quy trình phân t�
 
 ## Cau hoi phan tich
 
-> **Câu hỏi trung tâm (dự kiến, chốt sau khi bản đăng ký được duyệt):**
+> **Câu hỏi trung tâm:**
 > *Trên thị trường bất động sản Việt Nam hiện nay, người dân tại từng vùng kinh tế cần trung bình bao nhiêu năm thu nhập để mua một bất động sản tiêu chuẩn 60 m², và đơn giá nhà đất trung vị (triệu đồng/m²) cùng mật độ tin rao bán (số tin trên 100.000 dân) chênh bao nhiêu lần giữa các khu vực, cũng như tương quan ở mức nào với thu nhập bình quân đầu người và mật độ dân số cấp tỉnh?*
 
 ### Câu hỏi phụ
@@ -48,7 +48,7 @@ Hai nguồn độc lập, ghép với nhau theo khoá tên tỉnh bằng `merge`
 |---|---|---|
 | `nha_tot_bds_63_tinh.json` | Tin rao bán nhà ở, căn hộ, đất trên Nhà Tốt: giá, diện tích, loại, địa chỉ, thời điểm đăng | `ten_tinh` (cột gốc `region_name`) |
 
-- **Nguồn và giấy phép:** https://gateway.chotot.com/v1/public/ad-listing 
+- **Nguồn và giấy phép:** https://gateway.chotot.com/v1/public/ad-listing
 
 **Nguồn 2: số liệu thống kê theo tỉnh/thành phố (năm 2025)**
 
@@ -59,7 +59,7 @@ Hai nguồn độc lập, ghép với nhau theo khoá tên tỉnh bằng `merge`
 
 - **Nguồn và giấy phép:** https://www.nso.gov.vn/
 
-**Bảng tra cứu ngoài** (đặt ở `data/external/`): `vung_kinh_te.csv`, ánh xạ 63 tỉnh/thành sang 6 vùng kinh tế. _(điền nguồn tham chiếu của cách phân vùng)_
+**Bảng tra cứu ngoài** (đặt ở `data/external/`): `vung_kinh_te.csv`, ánh xạ 63 tỉnh/thành sang 6 vùng kinh tế. Nguồn tham chiếu phân vùng: https://thuvienphapluat.vn/chinh-sach-phap-luat-moi/vn/ho-tro-phap-luat/tu-van-phap-luat/80739/cap-nhat-danh-sach-63-tinh-thanh-theo-06-vung-kinh-te-xa-hoi-cua-viet-nam-tai-nghi-quyet-81
 
 ### Đối chiếu điều kiện dữ liệu (mục 3.11 của đề)
 
@@ -69,7 +69,7 @@ Hai nguồn độc lập, ghép với nhau theo khoá tên tỉnh bằng `merge`
 | Có tệp từ 5 MB hoặc API phân trang | `nha_tot_bds_63_tinh.json`, khoảng 16 MB |
 | Từ 20.000 dòng sau hợp nhất | 32.795 dòng sau khi ghép (nạp xong, trước khi làm sạch) |
 | Ít nhất ba trong bốn khuyết tật | Đủ bốn: giá trị thiếu (`size`, `rooms`), bản ghi trùng (`ad_id`), kiểu sai (`list_time` dạng mili-giây, tiêu đề Excel gộp ô), danh mục chưa chuẩn hoá (tên tỉnh, loại bất động sản). Xem mục *Quyet dinh lam sach du lieu* |
-| Có cột ngày giờ, giấy phép cho phép học tập | Cột `list_time` (thời điểm đăng tin, từ 29/09/2026 đến 28/11/2026); giấy phép: _(điền sau khi xác nhận)_ |
+| Có cột ngày giờ, giấy phép cho phép học tập | Cột `list_time` (thời điểm đăng tin, từ 29/09/2026 đến 28/11/2026); giấy phép: dữ liệu công bố công khai trên Nhà Tốt (`gateway.chotot.com`) và Cục Thống kê (`nso.gov.vn`), phục vụ mục đích học tập, nghiên cứu học thuật và không chứa thông tin định danh cá nhân (PII) |
 
 ## Cach chay
 
@@ -246,8 +246,6 @@ Gói `bds_chi_tra` xuất sáu hàm; mỗi hàm tạo đối tượng của lớ
 
 ## Danh sach lop
 
-> **Bảng dự kiến.** Phải được cập nhật để khớp tên lớp trong mã thật trước khi nộp.
-
 | Tên lớp | Tệp | Trách nhiệm |
 |---|---|---|
 | `LoiDuAn` và các lớp con (`ThieuCotError`, `DuLieuRongError`, `CauHinhError`, `NguonKhongDocDuocError`, `KhoaGhepError`) | `lop_co_so.py` | Các ngoại lệ do chương trình chủ động phát ra |
@@ -255,25 +253,25 @@ Gói `bds_chi_tra` xuất sáu hàm; mỗi hàm tạo đối tượng của lớ
 | `CauHinh` | `cau_hinh.py` | Đọc `cau_hinh.yaml`, kiểm tra các khối bắt buộc và trả về từng khối theo tên |
 | `NguonJsonTinRao` | `nap.py` | Đọc tệp JSON tin rao và đổi tên cột theo hợp đồng cột |
 | `NguonExcelBang` | `nap.py` | Đọc tệp Excel có nhiều dòng tiêu đề gộp ô và đặt tên cột theo cấu hình |
-| `NguonCsvBangTra` | `nap.py` | Đọc bảng tra vùng kinh tế trong `data/external/` |
 | `BoGhepNguon` | `nap.py` | Nhận một nguồn trái và các nguồn phải, ghép theo `khoa_tinh`, kiểm tra khoá trùng và số dòng sau ghép |
 | `BoLamSach` | `lam_sach.py` | Áp dụng lần lượt các bước làm sạch trên bản sao của bảng |
 | `ThongKeLamSach` | `lam_sach.py` | Giữ bốn bộ đếm của khâu làm sạch (thiếu, trùng, kiểu sai, danh mục) |
+| `BangTraVung` | `phan_tich.py` | Đọc và kiểm tra bảng tra cứu 63 tỉnh/thành sang 6 vùng kinh tế từ `data/external/` |
 | `PhanTichKhaNangChiTra` | `phan_tich.py` | Tính đơn giá, số năm thu nhập, mật độ tin, tỷ số giữa các vùng và hệ số tương quan |
 | `NguoiVeBieuDo` | `bieu_do.py` | Dựng và lưu các biểu đồ PNG từ 150 dpi vào thư mục được chỉ định |
 
 ## Quyet dinh lam sach du lieu
 
-> **Bảng dự kiến.** Số liệu trước và sau xử lý được lấy từ `thong_ke_lam_sach` và phải khớp `ket_qua/tom_tat.json`.
+Số liệu trước và sau xử lý khớp với `thong_ke_lam_sach` và `ket_qua/tom_tat.json` (`32.795` dòng thô $\rightarrow$ `31.855` dòng sạch; `gia_tri_thieu = 10.957`, `ban_ghi_trung = 31`, `kieu_sai = 54.953`, `danh_muc_chuan_hoa = 0`):
 
 | Khuyết tật | Cách xử lý | Lý do chọn cách đó |
 |---|---|---|
-| Giá trị thiếu (`dien_tich_m2` thiếu khoảng 320 tin, `so_phong` thiếu hơn 10.000 tin) | Không điền giá trị giả; tin thiếu diện tích không được tính đơn giá; `so_phong` giữ nguyên vì không dùng trong câu hỏi | Đơn giá = giá / diện tích, điền diện tích sẽ bịa ra đơn giá; loại cả tin vì thiếu `so_phong` làm mất dữ liệu không cần thiết |
+| Giá trị thiếu (`dien_tich_m2` thiếu khoảng 320 tin, `so_phong` thiếu hơn 10.000 tin) | Không điền giá trị giả; tin thiếu diện tích không được tính đơn giá; `so_phong` giữ nguyên vì không dùng trong câu hỏi | Đơn giá = giá / diện tích, điền diện tích sẽ suy ra đơn giá; loại cả tin vì thiếu `so_phong` làm mất dữ liệu không cần thiết |
 | Bản ghi trùng (`ma_tin` lặp 31 dòng) | Giữ bản ghi có `thoi_diem_dang` mới nhất cho mỗi `ma_tin` | Một tin chỉ được đếm một lần, nếu không mật độ tin và trung vị đơn giá bị lệch |
 | Kiểu dữ liệu sai (`thoi_diem_dang` là số mili-giây, `so_phong` là số thực, tiêu đề Excel gộp ô) | Đổi mili-giây sang kiểu ngày giờ, `so_phong` sang số nguyên cho phép thiếu; bỏ bốn dòng tiêu đề Excel và đặt tên cột theo cấu hình | Cần so sánh và tính theo thời gian; tiêu đề gộp ô làm pandas đọc sai tên cột |
 | Danh mục chưa chuẩn hoá (tên tỉnh viết khác dấu: Hòa/Hoà, Tp/TP. Hồ Chí Minh; tên loại bất động sản) | Ghép bằng `khoa_tinh` (bỏ dấu, bỏ ký tự thừa, chữ thường, bảng bí danh trong cấu hình); tên hiển thị chuẩn lấy theo bảng thống kê | Ghép thẳng theo tên gốc làm một số tỉnh mất thu nhập và dân số mà chương trình không báo lỗi |
 | Ngoại lệ về giá trị (đơn giá từ khoảng 0,0007 đến 26.000 triệu đồng/m², có tin diện tích trên 5.000 m²) | Loại tin ngoài ngưỡng đặt trong `cau_hinh.yaml`, ghi số dòng bị loại và lý do vào nhật ký | Trung vị chịu được ngoại lai nhưng các tin nhập sai đơn vị vẫn làm nhiễu nhóm có ít tin |
-| Khoá không khớp (7 tỉnh có số liệu thống kê nhưng không có tin rao) | Ghép trái từ bảng tin rao: giữ nguyên số dòng, ghi danh sách khoá mồ côi vào nhật ký | Bỏ im lặng làm mất dữ liệu mà không nhận ra; giới hạn này được nêu trong báo cáo |
+| Khoá không khớp (7 tỉnh có số liệu thống kê nhưng không có tin rao) | Ghép trái từ bảng tin rao: giữ nguyên số dòng, ghi danh sách khoá "mồ côi" vào nhật ký | Bỏ qua việc không khớp khóa sẽ làm cho dữ liệu bị mất mà không nhận ra; giới hạn này được nêu trong báo cáo |
 
 ## Ket qua chinh
 
@@ -287,14 +285,12 @@ Gói `bds_chi_tra` xuất sáu hàm; mỗi hàm tạo đối tượng của lớ
 
 Biểu đồ nằm trong `ket_qua/hinh/` (`h1` đến `h4`) và bảng tổng hợp chi tiết nằm trong `ket_qua/bang/` (`b1_tong_hop_theo_tinh.csv`, `b2_tong_hop_theo_vung.csv`).
 
-Biểu đồ nằm trong `ket_qua/hinh/` và bảng kết quả trong `ket_qua/bang/`.
-
 ## Moi truong
 
 | Thành phần | Giá trị |
 |---|---|
-| Phiên bản Python | _(điền phiên bản đã chạy thử, từ 3.11 trở lên)_ |
-| Hệ điều hành | _(điền hệ điều hành đã chạy thử)_ |
+| Phiên bản Python | Python 3.14.7 |
+| Hệ điều hành | Windows 11 |
 | Thư viện | Xem `requirements.txt` (ghim phiên bản bằng `pip freeze`) |
-| Thời gian chạy `tat-ca` | _(điền sau, yêu cầu dưới 5 phút)_ |
-| Seed | Đặt trong `cau_hinh.yaml` |
+| Thời gian chạy `tat-ca` | 4.1 giây |
+| Seed | 20262 (đặt trong `cau_hinh.yaml`) |
